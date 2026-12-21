@@ -11,4 +11,8 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Paduraksa.Server/Paduraksa.Server.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Past GHSA-rqwp-67g9-2w53: the package comes in transitively (via MudBlazor or bunit) at a vulnerable version. -->
+    <PackageReference Include="Microsoft.Extensions.Validation" />
+  </ItemGroup>
 </Project>

@@ -52,43 +52,43 @@ scripts/generate-third-party-notices.py from the server's publish output; the da
 - Copyright Google LLC
 - https://github.com/google/material-design-icons
 
-## Microsoft.AspNetCore.OpenApi 10.0.15
+## Microsoft.AspNetCore.OpenApi 10.0.16
 
 - License: MIT
 - © Microsoft Corporation. All rights reserved.
 - https://asp.net/
 
-## Microsoft.Data.Sqlite.Core 10.0.15
+## Microsoft.Data.Sqlite.Core 10.0.16
 
 - License: MIT
 - © Microsoft Corporation. All rights reserved.
 - https://docs.microsoft.com/dotnet/standard/data/sqlite/
 
-## Microsoft.EntityFrameworkCore 10.0.15
+## Microsoft.EntityFrameworkCore 10.0.16
 
 - License: MIT
 - © Microsoft Corporation. All rights reserved.
 - https://docs.microsoft.com/ef/core/
 
-## Microsoft.EntityFrameworkCore.Abstractions 10.0.15
+## Microsoft.EntityFrameworkCore.Abstractions 10.0.16
 
 - License: MIT
 - © Microsoft Corporation. All rights reserved.
 - https://docs.microsoft.com/ef/core/
 
-## Microsoft.EntityFrameworkCore.Relational 10.0.15
+## Microsoft.EntityFrameworkCore.Relational 10.0.16
 
 - License: MIT
 - © Microsoft Corporation. All rights reserved.
 - https://docs.microsoft.com/ef/core/
 
-## Microsoft.EntityFrameworkCore.Sqlite 10.0.15
+## Microsoft.EntityFrameworkCore.Sqlite 10.0.16
 
 - License: MIT
 - © Microsoft Corporation. All rights reserved.
 - https://docs.microsoft.com/ef/core/
 
-## Microsoft.EntityFrameworkCore.Sqlite.Core 10.0.15
+## Microsoft.EntityFrameworkCore.Sqlite.Core 10.0.16
 
 - License: MIT
 - © Microsoft Corporation. All rights reserved.
@@ -100,7 +100,7 @@ scripts/generate-third-party-notices.py from the server's publish output; the da
 - © Microsoft Corporation. All rights reserved.
 - https://dot.net/
 
-## Microsoft.Extensions.DependencyModel 10.0.15
+## Microsoft.Extensions.DependencyModel 10.0.16
 
 - License: MIT
 - © Microsoft Corporation. All rights reserved.
@@ -148,31 +148,31 @@ scripts/generate-third-party-notices.py from the server's publish output; the da
 - Copyright (c) Scalar
 - https://scalar.com/
 
-## SQLite 3.53.3
+## SQLite 3.54.0
 
 - License: blessing
 - The author disclaims copyright to this source code (public domain)
 - https://sqlite.org/
 
-## SQLitePCLRaw.bundle_e_sqlite3 2.1.13
+## SQLitePCLRaw.bundle_e_sqlite3 2.1.14
 
 - License: Apache-2.0
 - Copyright 2014-2024 SourceGear, LLC
 - https://github.com/ericsink/SQLitePCL.raw
 
-## SQLitePCLRaw.core 2.1.13
+## SQLitePCLRaw.core 2.1.14
 
 - License: Apache-2.0
 - Copyright 2014-2024 SourceGear, LLC
 - https://github.com/ericsink/SQLitePCL.raw
 
-## SQLitePCLRaw.lib.e_sqlite3 2.1.13
+## SQLitePCLRaw.lib.e_sqlite3 2.1.14
 
 - License: Apache-2.0
 - Copyright 2014-2024 SourceGear, LLC
 - https://github.com/ericsink/SQLitePCL.raw
 
-## SQLitePCLRaw.provider.e_sqlite3 2.1.13
+## SQLitePCLRaw.provider.e_sqlite3 2.1.14
 
 - License: Apache-2.0
 - Copyright 2014-2024 SourceGear, LLC

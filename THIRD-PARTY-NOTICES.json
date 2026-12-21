@@ -67,7 +67,7 @@
     },
     {
       "name": "Microsoft.AspNetCore.OpenApi",
-      "version": "10.0.15",
+      "version": "10.0.16",
       "license": "MIT",
       "copyright": "© Microsoft Corporation. All rights reserved.",
       "url": "https://asp.net/",
@@ -75,7 +75,7 @@
     },
     {
       "name": "Microsoft.Data.Sqlite.Core",
-      "version": "10.0.15",
+      "version": "10.0.16",
       "license": "MIT",
       "copyright": "© Microsoft Corporation. All rights reserved.",
       "url": "https://docs.microsoft.com/dotnet/standard/data/sqlite/",
@@ -83,7 +83,7 @@
     },
     {
       "name": "Microsoft.EntityFrameworkCore",
-      "version": "10.0.15",
+      "version": "10.0.16",
       "license": "MIT",
       "copyright": "© Microsoft Corporation. All rights reserved.",
       "url": "https://docs.microsoft.com/ef/core/",
@@ -91,7 +91,7 @@
     },
     {
       "name": "Microsoft.EntityFrameworkCore.Abstractions",
-      "version": "10.0.15",
+      "version": "10.0.16",
       "license": "MIT",
       "copyright": "© Microsoft Corporation. All rights reserved.",
       "url": "https://docs.microsoft.com/ef/core/",
@@ -99,7 +99,7 @@
     },
     {
       "name": "Microsoft.EntityFrameworkCore.Relational",
-      "version": "10.0.15",
+      "version": "10.0.16",
       "license": "MIT",
       "copyright": "© Microsoft Corporation. All rights reserved.",
       "url": "https://docs.microsoft.com/ef/core/",
@@ -107,7 +107,7 @@
     },
     {
       "name": "Microsoft.EntityFrameworkCore.Sqlite",
-      "version": "10.0.15",
+      "version": "10.0.16",
       "license": "MIT",
       "copyright": "© Microsoft Corporation. All rights reserved.",
       "url": "https://docs.microsoft.com/ef/core/",
@@ -115,7 +115,7 @@
     },
     {
       "name": "Microsoft.EntityFrameworkCore.Sqlite.Core",
-      "version": "10.0.15",
+      "version": "10.0.16",
       "license": "MIT",
       "copyright": "© Microsoft Corporation. All rights reserved.",
       "url": "https://docs.microsoft.com/ef/core/",
@@ -131,7 +131,7 @@
     },
     {
       "name": "Microsoft.Extensions.DependencyModel",
-      "version": "10.0.15",
+      "version": "10.0.16",
       "license": "MIT",
       "copyright": "© Microsoft Corporation. All rights reserved.",
       "url": "https://dot.net/",
@@ -195,7 +195,7 @@
     },
     {
       "name": "SQLite",
-      "version": "3.53.3",
+      "version": "3.54.0",
       "license": "blessing",
       "copyright": "The author disclaims copyright to this source code (public domain)",
       "url": "https://sqlite.org/",
@@ -203,7 +203,7 @@
     },
     {
       "name": "SQLitePCLRaw.bundle_e_sqlite3",
-      "version": "2.1.13",
+      "version": "2.1.14",
       "license": "Apache-2.0",
       "copyright": "Copyright 2014-2024 SourceGear, LLC",
       "url": "https://github.com/ericsink/SQLitePCL.raw",
@@ -211,7 +211,7 @@
     },
     {
       "name": "SQLitePCLRaw.core",
-      "version": "2.1.13",
+      "version": "2.1.14",
       "license": "Apache-2.0",
       "copyright": "Copyright 2014-2024 SourceGear, LLC",
       "url": "https://github.com/ericsink/SQLitePCL.raw",
@@ -219,7 +219,7 @@
     },
     {
       "name": "SQLitePCLRaw.lib.e_sqlite3",
-      "version": "2.1.13",
+      "version": "2.1.14",
       "license": "Apache-2.0",
       "copyright": "Copyright 2014-2024 SourceGear, LLC",
       "url": "https://github.com/ericsink/SQLitePCL.raw",
@@ -227,7 +227,7 @@
     },
     {
       "name": "SQLitePCLRaw.provider.e_sqlite3",
-      "version": "2.1.13",
+      "version": "2.1.14",
       "license": "Apache-2.0",
       "copyright": "Copyright 2014-2024 SourceGear, LLC",
       "url": "https://github.com/ericsink/SQLitePCL.raw",
