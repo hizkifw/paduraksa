@@ -112,7 +112,16 @@ public sealed class ContainerSmokeTests
                 Assert.True(tls.Connected, "port 443 did not accept a connection.");
             }
 
-            // 7. A clean stop: SIGTERM, the ordered drain, exit code 0, inside the 35-second grace period.
+            // 7. Hybrid post-quantum key exchange over TCP (deploy/openssl.cnf): X25519MLKEM768 is OpenSSL 3.5's default, and
+            //    SecP384r1MLKEM1024 is the image's addition. The admin listener is checked because a fresh install has no
+            //    public certificate; the setting is process-wide. The probe is the base image's own openssl, run inside the
+            //    container, so it doesn't depend on the test machine's OpenSSL.
+            foreach (var group in (string[])["X25519MLKEM768", "SecP384r1MLKEM1024"])
+            {
+                Assert.Equal(group, await NegotiatedGroupAsync(container, group));
+            }
+
+            // 8. A clean stop: SIGTERM, the ordered drain, exit code 0, inside the 35-second grace period.
             var stopwatch = Stopwatch.StartNew();
             var (stopCode, stopOutput) = await DockerCli.RunAsync("stop", "--time", "35", container);
             stopwatch.Stop();
@@ -198,6 +207,18 @@ public sealed class ContainerSmokeTests
         }
 
         return status;
+    }
+
+    /// <summary>The TLS 1.3 group the admin listener negotiates with a client that offers only <paramref name="group"/>,
+    /// or the probe's output when it negotiates none.</summary>
+    private static async Task<string> NegotiatedGroupAsync(string container, string group)
+    {
+        var (_, output) = await DockerCli.RunAsync(
+            "exec", container, "bash", "-c",
+            $"openssl s_client -connect 127.0.0.1:9443 -tls1_3 -groups {group} < /dev/null 2>&1");
+        const string Prefix = "Negotiated TLS1.3 group: ";
+        var line = output.Split('\n', StringSplitOptions.TrimEntries).FirstOrDefault(l => l.StartsWith(Prefix, StringComparison.Ordinal));
+        return line is null ? output : line[Prefix.Length..];
     }
 
     private static async Task<(int Code, string Output)> DockerLogsAsync(string container) =>

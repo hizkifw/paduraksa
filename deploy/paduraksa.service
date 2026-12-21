@@ -34,6 +34,10 @@ Environment=Paduraksa__DataDirectory=/var/lib/paduraksa
 # %d is the credential directory systemd creates for this unit's LoadCredential (readable only by the service user).
 Environment=PADURAKSA_MASTER_KEY_FILE=%d/master.key
 LoadCredential=master.key:/etc/paduraksa/master.key
+# SecP384r1MLKEM1024 on top of OpenSSL 3.5's default key-exchange groups: copy deploy/openssl.cnf here first (0644; the
+# service user can't read /etc/paduraksa). Needs OpenSSL 3.5 or later (docs/operating/bare-metal.md "Post-quantum key
+# exchange"). Don't setcap the binary instead of AmbientCapabilities: with a file capability OpenSSL ignores OPENSSL_CONF.
+#Environment=OPENSSL_CONF=/etc/ssl/paduraksa.cnf
 
 StateDirectory=paduraksa
 StateDirectoryMode=0700

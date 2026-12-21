@@ -41,15 +41,15 @@ The `Dockerfile` is at the repository root, with `.dockerignore`, so `docker bui
 
 ### Build
 
-- `dotnet/sdk:10.0-noble` publishes the server **framework-dependent but RID-specific** (`-r linux-$TARGETARCH`, `--self-contained false`, `PublishReadyToRun=true`, apphost kept) into `/app`. A self-contained publish would only duplicate the roughly 80 MB runtime the runtime image already carries at the exact patch level.
+- `dotnet/sdk:10.0-resolute` publishes the server **framework-dependent but RID-specific** (`-r linux-$TARGETARCH`, `--self-contained false`, `PublishReadyToRun=true`, apphost kept) into `/app`. A self-contained publish would only duplicate the roughly 80 MB runtime the runtime image already carries at the exact patch level.
 - ReadyToRun compiles the app's own assemblies, not the framework's. `--build-arg PADURAKSA_READYTORUN=false` turns it off.
 - `TARGETARCH` (amd64 or arm64) is mapped to the .NET RID explicitly, so a cross build fails loudly instead of producing the wrong architecture.
 - Restore runs as its own step with a BuildKit cache mount, before `publish --no-restore`.
 
 ### Runtime
 
-- `mcr.microsoft.com/dotnet/aspnet:10.0-noble` (Ubuntu Noble) with **libmsquic 2.5.10** pinned from `packages.microsoft.com/ubuntu/24.04/prod`.
-  - The feed's signing key is checked against Microsoft's fingerprint (`BC528686B50D79E339D3721CEB3E94ADBE1229CF`) after dearmoring.
+- `mcr.microsoft.com/dotnet/aspnet:10.0-resolute` (Ubuntu 26.04, OpenSSL 3.5) with **libmsquic 2.6.5** pinned from `packages.microsoft.com/ubuntu/26.04/prod`, and `deploy/openssl.cnf` as `/etc/ssl/openssl.cnf` for hybrid post-quantum key exchange (`X25519MLKEM768`, `SecP384r1MLKEM1024`; TCP only).
+  - The feed's signing key (Microsoft's 2025 key, `microsoft-2025.asc`) is checked against its fingerprint (`AA86F75E427A19DD33346403EE4D7792F748182B`) after dearmoring.
   - `ldconfig` is checked during the build.
   - curl and gnupg are purged in the same layer that installed them.
 - The server logs **`HTTP/3 is on: QUIC on UDP 443 ...`** when libmsquic loaded (and the existing line when it did not), which is what the smoke test asserts.

@@ -1,0 +1,27 @@
+# OpenSSL configuration for Paduraksa: the TLS key-exchange groups (docs/guide/tls.md "Key exchange").
+#
+# The image installs this as /etc/ssl/openssl.cnf, OpenSSL's own default path: OPENSSL_CONF would be ignored there,
+# because the apphost's file capability puts the process in secure-execution mode. On bare metal, set OPENSSL_CONF to
+# a copy of this file in the service's environment (deploy/paduraksa.service); the unit's ambient capability doesn't
+# trigger secure-execution mode. It needs OpenSSL 3.5 or later: older versions know no ML-KEM group and,
+# before 3.3, reject the "?" and "/" syntax below.
+#
+# .NET has no API for the groups a TLS server offers, so they come from OpenSSL's configuration and apply to the whole
+# process: the public and admin listeners, and the outgoing connections to upstreams, ACME and DNS providers. QUIC
+# (HTTP/3) is not covered: libmsquic carries its own TLS library and its own group list.
+#
+# The list is OpenSSL 3.5's default with SecP384r1MLKEM1024 added to the first tuple. A server picks the client's
+# preferred group within a tuple, and earlier tuples over later ones, so a client that offers a hybrid ML-KEM group
+# gets it and nobody pays for a HelloRetryRequest. As a client, the process sends key shares only for the groups marked
+# "*" (X25519MLKEM768 and X25519), as with the default. "?" skips a group this OpenSSL doesn't know.
+
+openssl_conf = paduraksa_init
+
+[paduraksa_init]
+ssl_conf = paduraksa_ssl
+
+[paduraksa_ssl]
+system_default = paduraksa_tls
+
+[paduraksa_tls]
+Groups = ?*X25519MLKEM768:?SecP384r1MLKEM1024 / ?*X25519:?secp256r1 / ?X448:?secp384r1:?secp521r1 / ?ffdhe2048:?ffdhe3072

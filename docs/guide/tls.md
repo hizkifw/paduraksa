@@ -155,6 +155,24 @@ The admin port's certificate is a local-CA leaf that Paduraksa manages. You cann
 - Add names with `Paduraksa__Admin__CertificateNames`, a comma-separated list or indexed keys.
 - Paduraksa renews it when its names change or a third of its life is left.
 
+## Key exchange
+
+Paduraksa offers hybrid post-quantum key exchange on TLS 1.3 over TCP (HTTP/1.1 and HTTP/2). A client gets it when it offers one of these groups:
+
+- `X25519MLKEM768`, which current Chrome, Edge, Firefox and Safari send by default.
+- `SecP384r1MLKEM1024`, for clients that need NIST curves and the larger ML-KEM parameter set.
+
+A client that offers neither gets classical ECDHE (X25519, P-256, P-384, P-521) as before. TLS 1.2 never uses ML-KEM.
+
+How it works and where it applies:
+
+- **OpenSSL decides.** .NET has no API to choose key-exchange groups, so OpenSSL 3.5 or later picks them. The image ships Ubuntu 26.04's OpenSSL 3.5 with [`deploy/openssl.cnf`](../../deploy/openssl.cnf) as its system OpenSSL configuration. That file keeps OpenSSL's default list and adds `SecP384r1MLKEM1024` to it.
+- **The setting is process-wide.** It covers every host, the admin port, and Paduraksa's own outgoing TLS (upstreams, ACME, DNS providers). It is not a per-host setting.
+- **HTTP/3 is not covered.** `libmsquic` carries its own TLS library, which has no ML-KEM, so QUIC still uses classical groups. To keep a host's browsers on post-quantum key exchange, turn HTTP/3 off for that host: they stay on HTTP/2.
+- **On bare metal,** the host's OpenSSL decides. See [Bare metal](../operating/bare-metal.md#post-quantum-key-exchange).
+
+To check, run `openssl s_client -connect example.com:443 -groups SecP384r1MLKEM1024 < /dev/null` with OpenSSL 3.5 or later. It prints `Negotiated TLS1.3 group: SecP384r1MLKEM1024`.
+
 ## HTTP/3
 
 443/**udp** is HTTP/3. Map it one to one, like the TCP ports.

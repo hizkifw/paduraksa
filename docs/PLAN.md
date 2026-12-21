@@ -387,7 +387,7 @@ Detail: [design/testing.md](design/testing.md).
 
 Detail: [design/deployment.md](design/deployment.md).
 
-- **Container:** multi-arch (amd64 and arm64), Ubuntu Noble with a pinned `libmsquic`, non-root, ports mapped 1:1 so `Alt-Svc` and redirects never see a translated port, one `/data` volume. The compose file publishes the admin on loopback by default.
+- **Container:** multi-arch (amd64 and arm64), Ubuntu 26.04 (OpenSSL 3.5, for hybrid post-quantum key exchange) with a pinned `libmsquic`, non-root, ports mapped 1:1 so `Alt-Svc` and redirects never see a translated port, one `/data` volume. The compose file publishes the admin on loopback by default.
 - **Bare metal:** a self-contained publish with a systemd unit and `LoadCredential` for the master key.
 - **Runtime:** Server GC with DATAS, tiered PGO, ReadyToRun. SQLite floor 3.35.
 - **Fleet mode** (after v0.1): one binary with `--role all|control|data`. Data nodes connect out over mTLS, compile config locally, keep serving when the control plane is gone, and get certificate keys by vault-to-vault transfer. Config rollouts can be staged by node group. Single-node stays the default and gets none of this machinery.

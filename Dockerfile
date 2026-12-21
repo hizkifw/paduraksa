@@ -5,7 +5,8 @@
 # Build:  docker build -t paduraksa .
 # Run:    docker run -d --name paduraksa --stop-timeout 35 -p 80:80 -p 443:443 -p 443:443/udp -p 9443:9443 -v paduraksa-data:/data paduraksa
 #
-# Framework-dependent on the .NET 10 ASP.NET Core runtime for Ubuntu Noble: the app is a single web-server binary and
+# Framework-dependent on the .NET 10 ASP.NET Core runtime for Ubuntu 26.04 (Resolute), whose OpenSSL 3.5 does the hybrid
+# post-quantum key exchange (X25519MLKEM768, SecP384r1MLKEM1024; deploy/openssl.cnf). The app is a single web-server binary and
 # gains nothing from a self-contained publish except ~80 MB of duplicated runtime, while the official image already
 # tracks the exact patch level the SDK built against. ReadyToRun crossgens the app's own assemblies (not the framework's)
 # so start-up is a little cheaper; turn it off with --build-arg PADURAKSA_READYTORUN=false.
@@ -17,7 +18,7 @@
 # cap_net_bind_service (setcap below).
 
 # Base images are pinned by digest (Dependabot bumps them), so a rebuild of the same commit gets the same bases.
-FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0-noble@sha256:fe0fd4e93bd2fbb47c883b7a6369e5c8d3db8bf01cdc5981f6ee35fbdf3ff4fb AS build
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0-resolute@sha256:a291396c6f8008e53f2feae3c2b1a5f6e7413207ca56b21e72536e41a6215ac1 AS build
 ARG TARGETARCH
 ARG PADURAKSA_READYTORUN=true
 # The commit the image is built from, for GET /api/v1/version: the build context has no .git for the SDK to read it from.
@@ -67,25 +68,26 @@ RUN set -eux; \
         -nologo; \
     setcap cap_net_bind_service=+ep /app/paduraksa
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble@sha256:bfd912c83295ce66d4b706ebb8541b9f14259b0e76fbb88b2751f58ce2399d2e AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-resolute@sha256:624589046f9171f87f3976dedc1467a3d1ae34898cf3fbe7056e7164b86271eb AS runtime
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
-# libmsquic, pinned, from Microsoft's Ubuntu 24.04 feed: Kestrel's HTTP/3 transport loads it at runtime. The signing key
-# is checked against Microsoft's published fingerprint after dearmoring, curl/gnupg and what they pulled in are purged in
-# this same RUN (a later purge could not shrink an earlier layer), and the loader entry is asserted, so a missing library
-# fails the build rather than the first QUIC handshake. Under pipefail no reader here may stop early (grep -q, awk's exit):
-# the writer would die of SIGPIPE and fail the build at random.
-ARG LIBMSQUIC_VERSION=2.5.10
+# libmsquic, pinned, from Microsoft's Ubuntu 26.04 feed: Kestrel's HTTP/3 transport loads it at runtime. It links its own
+# TLS library (quictls 3.1), so HTTP/3 keeps classical key exchange whatever deploy/openssl.cnf says. The feed is signed
+# with Microsoft's 2025 key, which is checked against its published fingerprint after dearmoring, curl/gnupg and what
+# they pulled in are purged in this same RUN (a later purge could not shrink an earlier layer), and the loader entry is
+# asserted, so a missing library fails the build rather than the first QUIC handshake. Under pipefail no reader here may
+# stop early (grep -q, awk's exit): the writer would die of SIGPIPE and fail the build at random.
+ARG LIBMSQUIC_VERSION=2.6.5
 RUN set -eux; \
     apt-get update; \
     apt-get install -y --no-install-recommends ca-certificates curl gnupg; \
     install -d -m 0755 /etc/apt/keyrings; \
-    curl -fsSL https://packages.microsoft.com/keys/microsoft.asc \
+    curl -fsSL https://packages.microsoft.com/keys/microsoft-2025.asc \
         | gpg --dearmor -o /etc/apt/keyrings/microsoft-prod.gpg; \
     fingerprint="$(gpg --show-keys --with-colons /etc/apt/keyrings/microsoft-prod.gpg | awk -F: '$1 == "fpr" && !seen { print $10; seen = 1 }')"; \
-    test "$fingerprint" = "BC528686B50D79E339D3721CEB3E94ADBE1229CF" \
-        || { echo "Microsoft's package signing key has fingerprint '$fingerprint', expected BC528686B50D79E339D3721CEB3E94ADBE1229CF." >&2; exit 1; }; \
-    echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/microsoft-prod.gpg] https://packages.microsoft.com/ubuntu/24.04/prod noble main" \
+    test "$fingerprint" = "AA86F75E427A19DD33346403EE4D7792F748182B" \
+        || { echo "Microsoft's package signing key has fingerprint '$fingerprint', expected AA86F75E427A19DD33346403EE4D7792F748182B." >&2; exit 1; }; \
+    echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/microsoft-prod.gpg] https://packages.microsoft.com/ubuntu/26.04/prod resolute main" \
         > /etc/apt/sources.list.d/microsoft-prod.list; \
     apt-get update; \
     apt-get install -y --no-install-recommends "libmsquic=${LIBMSQUIC_VERSION}"; \
@@ -106,6 +108,13 @@ RUN groupadd --system --gid 10001 paduraksa \
 # fails with EPERM.
 WORKDIR /app
 COPY --from=build /app /app
+
+# The TLS key-exchange groups: OpenSSL 3.5's default plus SecP384r1MLKEM1024 (deploy/openssl.cnf, docs/guide/tls.md
+# "Key exchange"). It REPLACES the system file (OpenSSL's built-in path, /usr/lib/ssl/openssl.cnf -> /etc/ssl/openssl.cnf;
+# Ubuntu's file only names the default provider, which loads anyway). OPENSSL_CONF can't do it: the apphost's file
+# capability puts the process in secure-execution mode, where OpenSSL ignores that variable. A config OpenSSL can't
+# read is skipped silently, so the container smoke test checks the negotiated groups.
+COPY --chmod=0644 deploy/openssl.cnf /etc/ssl/openssl.cnf
 
 # The listeners come only from Paduraksa:Listen; blank the generic web-host knobs so an inherited env var cannot move one
 # (docs/design/hosting.md "Host mechanics", HostSetup.PinListenerConfiguration also pins them, this keeps it obvious in `docker inspect`).

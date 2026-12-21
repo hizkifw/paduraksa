@@ -103,6 +103,7 @@ Wiring:
 - **ALPN.** `ApplicationProtocols` is ALWAYS set explicitly: `[h2, http/1.1]` or the host's ALPN on TCP, `[h3]` on QUIC. Kestrel writes ALPN into a returned options object whose list is null (both transports), which silently breaks the other transport if instances are shared. A unit test asserts non-null ALPN.
 - **Unknown SNI.** Serve the default certificate, or reject by THROWING from the callback (the client sees EOF or a TLS alert; the server stays healthy). We count rejections ourselves, because QUIC logs nothing.
 - **Cipher suites.** OpenSSL's defaults, NO `CipherSuitesPolicy`. On Linux, `SslStream` caches the OpenSSL context and resumes sessions only without a policy. An AEAD+ECDHE policy cost about 1.5x the CPU per new connection: 5.3k against 8.4k handshakes/s (bench `handshake`, 2026-11-10). A host that must refuse TLS 1.2's older suites sets `MinimumVersion = Tls13`. QUIC (TLS 1.3) is AEAD-only already.
+- **Key exchange.** OpenSSL's configuration, not code: .NET has no API for the server's groups. The image (OpenSSL 3.5) installs `deploy/openssl.cnf` as `/etc/ssl/openssl.cnf` (not `OPENSSL_CONF`: the apphost's file capability makes OpenSSL ignore it), which is OpenSSL's default list (`X25519MLKEM768` first) with `SecP384r1MLKEM1024` added. Unlike a `CipherSuitesPolicy`, it costs neither the cached OpenSSL context nor session resumption. It applies to the whole process, outgoing TLS included. QUIC is not covered: libmsquic links its own quictls 3.1, which has no ML-KEM.
 - **Client certificates** (per host). The chain is built offline, with no AIA, CRL or OCSP fetches: a client-controlled AIA URL would be SSRF. Authenticated Origin Pulls hosts use `CustomRootTrust` with the origin-pull CA (see [cloudflare.md](cloudflare.md)).
 
 ### C. Gate middleware
@@ -532,7 +533,7 @@ What timing every request by stage costs. What the stages are: "Request timing" 
 - Kestrel's automatic header is disabled (`DisableAltSvcHeader`).
 - Ours is precomputed per host, only for H3-eligible hosts, using the **public** HTTPS port from settings (default 443), not the bound port. A port-mapped deployment therefore cannot advertise the wrong port.
 
-H3 is off globally if `libmsquic` is not available (`QuicListener.IsSupported`), and `paduraksa doctor` reports this. The stock `aspnet` image does not ship it: install `libmsquic` from packages.microsoft.com (about 21 MB including `libnuma1`). The image pins 2.5.10 (`deployment.md`); the S1 spike tested 2.6.3.
+H3 is off globally if `libmsquic` is not available (`QuicListener.IsSupported`), and `paduraksa doctor` reports this. The stock `aspnet` image does not ship it: install `libmsquic` from packages.microsoft.com (about 21 MB including `libnuma1`). The image pins 2.6.5 (`deployment.md`); the S1 spike tested 2.6.3.
 
 ## Request simulator ("Why was this blocked?")
 

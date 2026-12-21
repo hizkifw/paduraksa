@@ -34,7 +34,7 @@ scripts/generate-third-party-notices.py from the server's publish output; the da
 - (c) 2024 Keef Aragon
 - https://github.com/kmaragon/Konscious.Security.Cryptography
 
-## libmsquic 2.5.10
+## libmsquic 2.6.5
 
 - License: MIT
 - Copyright (c) Microsoft Corporation.

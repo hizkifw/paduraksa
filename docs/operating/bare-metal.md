@@ -9,7 +9,7 @@ Use this instead of Docker. The service is the same binary, run by systemd with 
    dotnet publish src/Paduraksa.Server/Paduraksa.Server.csproj -c Release -r linux-x64 --self-contained true -o /opt/paduraksa
    ```
 
-   **Install libmsquic** from Microsoft's Ubuntu 24.04 feed. Without it HTTP/3 is off, and the startup log says `HTTP/3 is off: libmsquic isn't available...`.
+   **Install libmsquic** from Microsoft's feed for your Ubuntu release. The commands below are for 24.04 (`noble`). On 26.04, use `https://packages.microsoft.com/keys/microsoft-2025.asc` (fingerprint `AA86F75E427A19DD33346403EE4D7792F748182B`) and `https://packages.microsoft.com/ubuntu/26.04/prod resolute main`, as the image does. Without it HTTP/3 is off, and the startup log says `HTTP/3 is off: libmsquic isn't available...`.
 
    ```sh
    # Add Microsoft's signing key and package feed
@@ -19,7 +19,7 @@ Use this instead of Docker. The service is the same binary, run by systemd with 
      | sudo tee /etc/apt/sources.list.d/microsoft-prod.list >/dev/null
 
    # Install libmsquic
-   sudo apt-get update && sudo apt-get install -y libmsquic=2.5.10
+   sudo apt-get update && sudo apt-get install -y libmsquic=2.6.5
    ```
 
 2. Create the service user and data directory:
@@ -52,3 +52,13 @@ Use this instead of Docker. The service is the same binary, run by systemd with 
     - read the setup token from the journal;
     - trust the CA root from `https://<host>:9443/api/v1/ca/root.pem` (PEM; save it as `paduraksa.crt` for `update-ca-certificates`) or `/api/v1/ca/root.crt` (DER, for Android and iOS);
     - open `https://<host>:9443/`.
+
+## Post-quantum key exchange
+
+On bare metal, the host's OpenSSL picks the TLS key-exchange groups (see [Key exchange](../guide/tls.md#key-exchange)).
+
+- **OpenSSL 3.5 or later** (Ubuntu 26.04, Debian 13, Fedora 43 and later) offers `X25519MLKEM768` by default. You don't need to change anything for it.
+- **`SecP384r1MLKEM1024` as well** needs the image's configuration. Copy [`deploy/openssl.cnf`](../../deploy/openssl.cnf) to `/etc/ssl/paduraksa.cnf` (mode 0644, since the service user can't read `/etc/paduraksa`) and uncomment the `OPENSSL_CONF` line in the unit. OpenSSL ignores `OPENSSL_CONF` in a binary with a file capability, so keep the unit's `AmbientCapabilities` rather than `setcap` on the binary. This file replaces the system's OpenSSL configuration for Paduraksa only. If your system's `openssl.cnf` has a `system_default` section of its own (a `CipherString`, `MinProtocol` or crypto-policies include, as on Fedora and RHEL), merge the `Groups` line into it instead, so that policy keeps applying.
+- **Older OpenSSL** (Ubuntu 24.04 has 3.0) has no ML-KEM. Keep `OPENSSL_CONF` unset there: before 3.3, OpenSSL rejects the file's syntax.
+
+Check with `openssl version`, and see the [TLS guide](../guide/tls.md#key-exchange) for a test command.

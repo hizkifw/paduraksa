@@ -289,7 +289,8 @@ Severity labels refer to the numbered gaps in section 8.
 
 **TLS and SNI tricks.**
 - *Built:* connection coalescing re-check (421); unknown SNI refused in release builds; per-host minimum TLS version and ALPN;
-  OpenSSL's default cipher policy (no custom policy, by measurement, [hot-path.md, B. TLS handshake](hot-path.md#b-tls-handshake)); offline client-cert chains; HSTS never sent for IP
+  OpenSSL's default cipher policy (no custom policy, by measurement, [hot-path.md, B. TLS handshake](hot-path.md#b-tls-handshake)); hybrid
+  post-quantum key exchange on TCP in the image (X25519MLKEM768, SecP384r1MLKEM1024; not on QUIC, whose libmsquic has no ML-KEM); offline client-cert chains; HSTS never sent for IP
   literals or loopback names.
 - *Residual:* TLS 1.2 stays on by default (a host sets `MinimumVersion = Tls13` to refuse it). The placeholder self-signed
   certificate is on by default only in Debug builds and warned about in release ([hosting.md, Host mechanics](hosting.md#host-mechanics)); a release build with it on is operator error.

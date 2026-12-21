@@ -19,6 +19,8 @@ bench
 fuzz
 docs
 deploy
+# ...except the OpenSSL configuration the image ships.
+!deploy/openssl.cnf
 **/data/
 data
 *.md

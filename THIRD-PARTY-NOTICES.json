@@ -44,7 +44,7 @@
     },
     {
       "name": "libmsquic",
-      "version": "2.5.10",
+      "version": "2.6.5",
       "license": "MIT",
       "copyright": "Copyright (c) Microsoft Corporation.",
       "url": "https://github.com/microsoft/msquic",
