@@ -183,8 +183,8 @@ public sealed class NotificationWorkerTests : OutboxTestBase
     public async Task OnlyDueDeliveriesAreClaimedAndNothingIsSentTwice()
     {
         var channel = await AddChannel();
-        _ = await LeftBehind(channel, TimeSpan.FromMinutes(1), title: "due now");
-        var (_, later) = await LeftBehind(channel, TimeSpan.FromMinutes(1), title: "due in ten minutes", nextAttemptAt: T0.AddMinutes(10), attempts: 1);
+        var (first, _) = await LeftBehind(channel, TimeSpan.FromMinutes(1), title: "due now");
+        var (later, _) = await LeftBehind(channel, TimeSpan.FromMinutes(1), title: "due in ten minutes", nextAttemptAt: T0.AddMinutes(10), attempts: 1);
         var dispatcher = Dispatcher();
         await dispatcher.StartAsync(Ct);
 
@@ -196,10 +196,11 @@ public sealed class NotificationWorkerTests : OutboxTestBase
         await AdvanceUntilAsync(() => Sender.Sent.Count >= 1, TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(20));
         await UntilAsync(async () => (await Deliveries()).All(d => d.State == NotificationDeliveryState.Sent));
 
-        // Both, once each, in event order, as one digest now that they are due together.
-        var digest = Assert.Single(Sender.Sent);
-        Assert.Equal("2 notifications: upstreams down", digest.Message.Title);
-        Assert.Contains(later, (await Deliveries()).Select(d => d.Id));
+        // The retry keeps its own ID and attempt count even when a fresh event is due alongside it.
+        Assert.Equal([first.ToString(), later.ToString()], Sender.Sent.Select(s => s.Message.EventId));
+        var deliveries = (await Deliveries()).ToDictionary(d => d.EventId);
+        Assert.Equal(1, deliveries[first].Attempts);
+        Assert.Equal(2, deliveries[later].Attempts);
     }
 
     [Fact]
