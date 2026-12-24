@@ -85,6 +85,20 @@ public sealed partial class CertificateService
         return await ChangeAsync(origin, "certificate.add", registration.Id, scope => RegisterCoreAsync(scope, registration, origin, cancellationToken), cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>Finish an ACME order only while its inventory row and the same order still exist.
+    /// Deletion cascades to the order. Check under the config writer lock so a late completion cannot recreate a deleted certificate.</summary>
+    internal Task<CertificateChangeResult> RegisterIssuedAsync(
+        CertificateRegistration registration, AcmeOrderId orderId, CommandOrigin origin, CancellationToken cancellationToken) =>
+        ChangeAsync(origin, "certificate.update", registration.Id, async scope =>
+        {
+            if (!await scope.Context.AcmeOrders.AnyAsync(o => o.Id == orderId && o.CertificateId == registration.Id, cancellationToken).ConfigureAwait(false))
+            {
+                return NotFound(origin, "certificate.update", registration.Id);
+            }
+
+            return await RegisterCoreAsync(scope, registration, origin, cancellationToken).ConfigureAwait(false);
+        }, cancellationToken);
+
     /// <summary>
     /// Like <see cref="RegisterAsync"/>, but <b>never republishes</b> the live config: for a certificate nothing in the
     /// document can bind - the admin listener's own, which the process issues and serves itself. The row is

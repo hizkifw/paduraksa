@@ -521,13 +521,13 @@ public sealed partial class AcmeIssuanceService
     {
         var row = attempt.Row;
         var cancellationToken = CancellationToken.None;
-        var registered = await _certificates.RegisterAsync(
-            new CertificateRegistration(row.CertificateId, CertificateSource.Acme, info), attempt.Origin, cancellationToken).ConfigureAwait(false);
+        var registered = await _certificates.RegisterIssuedAsync(
+            new CertificateRegistration(row.CertificateId, CertificateSource.Acme, info), row.Id, attempt.Origin, cancellationToken).ConfigureAwait(false);
         for (var retry = 0; retry < 4 && registered.Status == CertificateChangeStatus.Unavailable; retry++)
         {
             await Task.Delay(TimeSpan.FromSeconds(2), _time, cancellationToken).ConfigureAwait(false);
-            registered = await _certificates.RegisterAsync(
-                new CertificateRegistration(row.CertificateId, CertificateSource.Acme, info), attempt.Origin, cancellationToken).ConfigureAwait(false);
+            registered = await _certificates.RegisterIssuedAsync(
+                new CertificateRegistration(row.CertificateId, CertificateSource.Acme, info), row.Id, attempt.Origin, cancellationToken).ConfigureAwait(false);
         }
 
         if (registered.Status is not (CertificateChangeStatus.Committed or CertificateChangeStatus.Unchanged))

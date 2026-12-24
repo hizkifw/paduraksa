@@ -7,6 +7,7 @@ using Paduraksa.Application.Certificates;
 using Paduraksa.Application.Commands;
 using Paduraksa.Application.Issuance;
 using Paduraksa.Application.LastKnownGood;
+using Paduraksa.Contracts.Certificates;
 using Paduraksa.Contracts.Issuance;
 using Paduraksa.Core.Model;
 using Paduraksa.Core.Vault;
@@ -754,6 +755,26 @@ public sealed partial class AcmeIssuanceTests
         Assert.Equal(AcmeOrderStatus.Valid, order.Status);
         Assert.NotNull(order.NextRenewalAt);
         Assert.Null(await h.Config.Db.ScalarAsync("SELECT AttachedInfo FROM AcmeOrders"));
+    }
+
+    [Fact]
+    public async Task ADelayedRegistrationCannotRecreateADeletedAcmeCertificate()
+    {
+        await using var h = await IssuanceHarness.CreateAsync();
+        var account = await h.CreateAccountAsync();
+        var issued = await h.Issuance.RequestCertificateAsync(Http01(account.Id, "example.com"), Admin, Ct);
+        var id = issued.CertificateId!.Value;
+        var order = await h.OrderAsync(id);
+        var registration = new CertificateRegistration(id, CertificateSource.Acme, Assert.Single(h.Vault.Issued));
+
+        // Deletion wins the writer lock while issuance still holds the attached facts.
+        Assert.Equal(CertificateChangeStatus.Committed, (await h.Certificates.DeleteAsync(id, Admin, Ct)).Status);
+        var late = await h.Certificates.RegisterIssuedAsync(registration, order.OrderId, Admin, Ct);
+
+        Assert.Equal(CertificateChangeStatus.NotFound, late.Status);
+        Assert.Null(await h.Certificates.GetAsync(id, Ct));
+        Assert.Null(await h.Issuance.GetOrderAsync(id, Ct));
+        await h.Config.AssertChainIntactAsync();
     }
 
     [Fact]

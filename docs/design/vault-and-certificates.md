@@ -686,7 +686,7 @@ Accounts and providers are audited through `ConfigService.ApplyOperationalChange
 3. `pending`: fulfil every pending authorization (publish, respond, wait, always clean up).
 4. `ready`: `CreateKeyAndCsrAsync`, save the staged-key token and the CSR (row `finalizing`) **before** `finalize`.
 5. `processing`: wait.
-6. `valid`: download (preferred chain by issuer CN), `AttachChainAsync`, then **save the returned public `CertificateInfo` on the row (`AttachedInfo`)** and finish with `CancellationToken.None`: `CertificateService.RegisterAsync` (active; existing republish; retried a few times if the store is busy), plan the renewal, row `valid` (`AttachedInfo` cleared), audit `acme.order.issued`.
+6. `valid`: download (preferred chain by issuer CN), `AttachChainAsync`, then **save the returned public `CertificateInfo` on the row (`AttachedInfo`)** and finish with `CancellationToken.None`: `CertificateService.RegisterIssuedAsync` (active, retried a few times if the store is busy). Each registration checks the order ID and certificate ID under the config writer lock. Deleting a certificate also deletes its order, so a late completion cannot recreate it. On success, plan the renewal, row `valid` (`AttachedInfo` cleared), audit `acme.order.issued`.
 
 A run does not start when the config store is degraded (nothing could be recorded). Row statuses: `pending`, `ordered`, `finalizing`, `valid`, `failed`.
 
