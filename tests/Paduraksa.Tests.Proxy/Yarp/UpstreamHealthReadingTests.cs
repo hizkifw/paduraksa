@@ -111,6 +111,30 @@ public sealed class UpstreamHealthReadingTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task DisablingActiveChecksDropsTheOldVerdictAndLastProbeWhilePassiveChecksContinue()
+    {
+        Volatile.Write(ref _status, 503);
+        var pool = Upstream("app", _upstream!.Address) with { ActiveHealth = Probe, PassiveHealth = true };
+        ProxyConfigModel model = new()
+        {
+            Upstreams = [pool],
+            Hosts = [ProxyHost("app", "app.test", Route("app-root", "app"))],
+        };
+        await using var server = await ProxyTestServer.StartAsync(model);
+        var health = server.Services.GetRequiredService<IUpstreamHealth>();
+        await UntilAsync(() => health.ReadAll().SingleOrDefault(u => u.NoneAvailable), "active probes to fail");
+
+        Assert.True((await server.PublishAsync(model with { Upstreams = [pool with { ActiveHealth = null }] })).Succeeded);
+        var reading = Assert.Single(health.ReadAll());
+        Assert.True(reading.PassiveChecks);
+        Assert.False(reading.NoneAvailable);
+        var destination = Assert.Single(reading.Destinations);
+        Assert.Null(destination.LastProbe);
+        Assert.Equal(DestinationVerdict.Unknown, destination.Active);
+        Assert.Equal(destination.Passive, destination.Current);
+    }
+
+    [Fact]
     public void ProbeReasonsAreWordsAndNeverTheExceptionMessage()
     {
         using HttpResponseMessage unavailable = new(HttpStatusCode.ServiceUnavailable);

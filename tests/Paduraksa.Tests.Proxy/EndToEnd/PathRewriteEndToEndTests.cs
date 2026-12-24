@@ -382,6 +382,7 @@ public sealed class PathRewriteEndToEndTests(TestUpstream upstream) : IClassFixt
             TestContext.Current.CancellationToken);
         try
         {
+            sent = sent.Replace("{destination}", address, StringComparison.Ordinal);
             var upstreamSpec = Upstream("up", address);
             await using var server = await ProxyTestServer.StartAsync(new ProxyConfigModel
             {
@@ -400,5 +401,12 @@ public sealed class PathRewriteEndToEndTests(TestUpstream upstream) : IClassFixt
             await echo.StopAsync(TestContext.Current.CancellationToken);
             echo.Dispose();
         }
+    }
+
+    [Fact]
+    public async Task AStoredDestinationRedirectIsMappedWhenTheUpstreamReceivesTheOriginalHost()
+    {
+        var route = Route("app-grafana", "up", "/grafana") with { StripPrefix = true };
+        Assert.Equal("http://app.test/grafana/login", await LocationAsync(route, "{destination}login"));
     }
 }

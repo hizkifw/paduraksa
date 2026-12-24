@@ -19,6 +19,7 @@ using Paduraksa.Proxy.Yarp;
 using Yarp.ReverseProxy;
 using Yarp.ReverseProxy.Configuration;
 using Yarp.ReverseProxy.Forwarder;
+using Yarp.ReverseProxy.LoadBalancing;
 using Yarp.ReverseProxy.Transforms;
 
 namespace Paduraksa.Proxy;
@@ -108,6 +109,7 @@ public static class ProxyHostingExtensions
         services.TryAddSingleton<TrustedProxyClientAddressSource>();
         services.TryAddSingleton<IClientAddressSource>(static provider => provider.GetRequiredService<TrustedProxyClientAddressSource>());
         services.TryAddSingleton<GateMiddleware>();
+        services.AddSingleton<ILoadBalancingPolicy, FirstAddressPolicy>();
         PassiveFailureRatePolicy.Replace(services);
         services.RecordActiveProbes();
         UpstreamHostProbes.SendCustomHostWithProbes(services);

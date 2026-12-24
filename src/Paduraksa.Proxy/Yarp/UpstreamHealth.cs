@@ -63,6 +63,9 @@ public sealed class YarpUpstreamHealth(IProxyStateLookup state, ProbeLog? probes
             }
 
             var checks = cluster.Model.Config.HealthCheck;
+            // YARP retains health on the destination across config reloads. Only enabled checks affect availability.
+            var activeEnabled = checks?.Active?.Enabled == true;
+            var passiveEnabled = checks?.Passive?.Enabled == true;
             List<DestinationReading> destinations = [];
             foreach (var destination in cluster.DestinationsState.AllDestinations)
             {
@@ -71,13 +74,13 @@ public sealed class YarpUpstreamHealth(IProxyStateLookup state, ProbeLog? probes
                     continue;
                 }
 
-                var active = Verdict(destination.Health.Active);
-                var passive = Verdict(destination.Health.Passive);
+                var active = activeEnabled ? Verdict(destination.Health.Active) : DestinationVerdict.Unknown;
+                var passive = passiveEnabled ? Verdict(destination.Health.Passive) : DestinationVerdict.Unknown;
                 destinations.Add(new DestinationReading(
-                    destinationId, destination.Model.Config.Address, active, passive, Combine(active, passive), probes?.Last(destination)));
+                    destinationId, destination.Model.Config.Address, active, passive, Combine(active, passive), activeEnabled ? probes?.Last(destination) : null));
             }
 
-            readings.Add(new UpstreamReading(id, checks?.Active?.Enabled == true, checks?.Passive?.Enabled == true, destinations));
+            readings.Add(new UpstreamReading(id, activeEnabled, passiveEnabled, destinations));
         }
 
         return readings;

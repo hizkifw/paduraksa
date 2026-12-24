@@ -428,4 +428,68 @@ public sealed class SnapshotPublisherTests(TestUpstream upstream) : IClassFixtur
             throw new InvalidOperationException("Simulated apply failure.");
         }
     }
+
+    [Fact]
+    public async Task FirstAlphabeticalSelectsByAddressEvenWhenIdsSortInReverse()
+    {
+        var ids = new[] { TestIds.Destination("one"), TestIds.Destination("two") }.OrderBy(id => id.ToString(), StringComparer.OrdinalIgnoreCase).ToArray();
+        await using var server = await ProxyTestServer.StartAsync(new ProxyConfigModel
+        {
+            Upstreams = [new UpstreamSpec
+            {
+                Id = TestIds.Upstream("lb"),
+                LoadBalancing = "FirstAlphabetical",
+                Destinations = [new(ids[0], upstream.Address("z")), new(ids[1], upstream.Address("a"))],
+            }],
+            Hosts = [ProxyHost("lb", "lb.test", Route("lb", "lb"))],
+        });
+        Assert.Equal("/a/x", await GetAsync(server, "lb.test"));
+    }
+
+    [Fact]
+    public async Task StickyPoolsOnTheSameHostUseDistinctCookies()
+    {
+        UpstreamSpec Pool(string name) => new()
+        {
+            Id = TestIds.Upstream(name),
+            SessionAffinity = true,
+            LoadBalancing = "RoundRobin",
+            Destinations = [new(TestIds.Destination(name + "-1"), upstream.Address("a")), new(TestIds.Destination(name + "-2"), upstream.Address("b"))],
+        };
+        await using var server = await ProxyTestServer.StartAsync(new ProxyConfigModel
+        {
+            Upstreams = [Pool("one"), Pool("two")],
+            Hosts = [ProxyHost("app", "app.test", Route("one", "one", "/one"), Route("two", "two", "/two"))],
+        });
+        using var client = ProxyTestServer.CreateClient();
+        var cookies = new CookieContainer();
+        async Task<string> FetchAsync(string path)
+        {
+            var uri = new Uri("https://app.test" + path);
+            using var request = server.Request("app.test", path);
+            var header = cookies.GetCookieHeader(uri);
+            if (header.Length > 0)
+            {
+                request.Headers.Add("Cookie", header);
+            }
+
+            using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+            response.EnsureSuccessStatusCode();
+            if (response.Headers.TryGetValues("Set-Cookie", out var values))
+            {
+                foreach (var value in values)
+                {
+                    cookies.SetCookies(uri, value);
+                }
+            }
+
+            return await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        }
+
+        var one = await FetchAsync("/one/x");
+        var two = await FetchAsync("/two/x");
+        Assert.Equal(2, cookies.Count);
+        Assert.Equal(one, await FetchAsync("/one/x"));
+        Assert.Equal(two, await FetchAsync("/two/x"));
+    }
 }

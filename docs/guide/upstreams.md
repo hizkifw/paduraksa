@@ -22,15 +22,15 @@ With more than one destination, **Load balancing** sets how requests are spread:
 | Round robin | The next destination in turn |
 | Random | A random destination |
 | Least requests | The destination with the fewest requests in flight |
-| First alphabetical | The first healthy destination by address, so the others are standbys |
+| First alphabetical | The first healthy destination by configured URL (ordinal order), so the others are standbys |
 
-**Sticky sessions (cookie)** keeps a visitor on the destination that served them first.
+**Sticky sessions (cookie)** keeps a visitor on the destination that served them first. Each upstream has its own cookie, so routes on the same host can use different sticky pools.
 
 **Connections per destination** limits the connections the proxy opens to one destination. It is empty (no limit) by default.
 
 ## Health checks
 
-Both are off until you turn them on. While another destination is healthy, a destination that is out of rotation gets no requests.
+Both are off until you turn them on. Disabling a check immediately removes its verdict from the displayed health. While another destination is healthy, a destination that is out of rotation gets no requests.
 
 - **Active:** every **15 seconds**, Paduraksa sends a `GET` to the path you give (it must start with `/`, with no query or fragment) on each destination, and waits **5 seconds** for an answer. Both times are settable.
 - **Passive:** Paduraksa takes a destination with too many connection failures out of rotation for a while. **Back in rotation after** sets how long, and an empty field uses the default.

@@ -29,11 +29,12 @@ internal static class LocationRewriteTransform
             return ValueTask.CompletedTask;
         }
 
-        // What the upstream was asked for: the Host sent (a custom Host header mode), else the destination's own authority.
-        var sent = context.ProxyResponse?.RequestMessage is { } forwarded ? forwarded.Headers.Host ?? forwarded.RequestUri?.Authority : null;
+        // An app may build absolute redirects from its configured URL even when it receives the client's Host.
+        var forwarded = context.ProxyResponse?.RequestMessage;
+        var destination = value[0] == '/' ? null : forwarded?.RequestUri?.Authority;
         var host = http.Request.Headers.Host.Count == 1 ? http.Request.Headers.Host[0] : null;
         var scheme = http.Features.Get<IGateFeature>()?.State is { IsHttps: true } || http.Request.IsHttps ? "https" : "http";
-        if (rewrite.ClientLocation(value, host, sent, scheme) is { } rewritten)
+        if (rewrite.ClientLocation(value, host, forwarded?.Headers.Host, scheme, destination) is { } rewritten)
         {
             headers.Location = rewritten;
         }

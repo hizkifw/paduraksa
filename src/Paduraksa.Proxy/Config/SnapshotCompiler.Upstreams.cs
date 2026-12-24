@@ -13,6 +13,7 @@ using Paduraksa.Proxy.Yarp;
 using Yarp.ReverseProxy.Configuration;
 using Yarp.ReverseProxy.Forwarder;
 using Yarp.ReverseProxy.Health;
+using Yarp.ReverseProxy.LoadBalancing;
 
 namespace Paduraksa.Proxy.Config;
 
@@ -134,14 +135,16 @@ public static partial class SnapshotCompiler
             {
                 ClusterId = clusterId,
                 Destinations = destinations,
-                LoadBalancingPolicy = spec.LoadBalancing,
+                LoadBalancingPolicy = string.Equals(spec.LoadBalancing, LoadBalancingPolicies.FirstAlphabetical, StringComparison.OrdinalIgnoreCase)
+                    ? FirstAddressPolicy.PolicyName
+                    : spec.LoadBalancing,
                 SessionAffinity = spec.SessionAffinity
                     ? new SessionAffinityConfig
                     {
                         Enabled = true,
                         Policy = "Cookie",
                         FailurePolicy = "Redistribute",
-                        AffinityKeyName = AffinityCookieName,
+                        AffinityKeyName = $"{AffinityCookieName}.{clusterId}",
                     }
                     : null,
                 HealthCheck = spec.PassiveHealth || spec.ActiveHealth is not null

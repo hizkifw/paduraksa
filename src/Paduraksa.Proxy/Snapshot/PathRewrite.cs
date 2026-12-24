@@ -287,7 +287,7 @@ public sealed class PathRewrite
     /// <summary>
     /// The <c>Location</c> the client should see for an upstream's <paramref name="location"/>, or null to leave it as sent. Only a
     /// stripping route with <see cref="RewriteLocation"/> maps it; then a path-absolute <c>Location</c>, or an absolute one on the
-    /// request's own <paramref name="host"/> or on <paramref name="upstreamAuthority"/> (the Host or address the upstream was sent):
+    /// request's own <paramref name="host"/> or on the sent <paramref name="upstreamAuthority"/> or the selected <paramref name="destinationAuthority"/>:
     /// <list type="bullet">
     /// <item>one that already starts with the client's prefix (a prefix-aware app, which <c>X-Forwarded-Prefix</c> invites) is left
     /// alone;</item>
@@ -299,7 +299,7 @@ public sealed class PathRewrite
     /// A protocol-relative one (<c>//</c>, or <c>/\</c>, which a browser reads the same), another host or another port is left alone.
     /// Only redirects pay, with one string.
     /// </summary>
-    public string? ClientLocation(string location, string? host, string? upstreamAuthority = null, string clientScheme = "https")
+    public string? ClientLocation(string location, string? host, string? upstreamAuthority = null, string clientScheme = "https", string? destinationAuthority = null)
     {
         if (!RewriteLocation)
         {
@@ -319,7 +319,8 @@ public sealed class PathRewrite
 
             var slash = span[schemeEnd..].IndexOfAny('/', '?', '#');
             var authority = slash < 0 ? span[schemeEnd..] : span.Slice(schemeEnd, slash);
-            if (!string.IsNullOrEmpty(upstreamAuthority) && authority.Equals(upstreamAuthority, StringComparison.OrdinalIgnoreCase)
+            if (!authority.IsEmpty && (authority.Equals(upstreamAuthority, StringComparison.OrdinalIgnoreCase)
+                || authority.Equals(destinationAuthority, StringComparison.OrdinalIgnoreCase))
                 && !authority.Equals(host, StringComparison.OrdinalIgnoreCase))
             {
                 upstreamOrigin = true;
