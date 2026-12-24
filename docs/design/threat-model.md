@@ -471,7 +471,7 @@ an environment variable. The audit log records CLI actions (not the identity of 
   (bundled), MudBlazor and Blazor (dashboard), CsCheck/SharpFuzz (test only), ArchUnitNET (test only).
 - *Residual:* CodeQL and an explicit `NuGetAudit` now exist (G9; high and critical advisories fail the build, a moderate one warns);
   there is no signed-image or provenance verification step documented
-  for operators. The shipped `deploy/compose.yaml` tracks `:main`. Operators can choose `:0.1` for the stable release series or [pin a digest](../operating/upgrading.md). Jint runs in a child, and the available sandbox controls depend on the operating system.
+  for operators. The shipped `deploy/compose.yaml` tracks `:main`. Operators can choose `:0.2` for the stable release series or [pin a digest](../operating/upgrading.md). Jint runs in a child, and the available sandbox controls depend on the operating system.
 
 ---
 

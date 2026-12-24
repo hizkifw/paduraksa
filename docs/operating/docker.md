@@ -10,7 +10,7 @@ Requirements: Docker 20.10 or later with Compose v2.
 
 ## The compose file
 
-[`deploy/compose.yaml`](https://github.com/hizkifw/paduraksa/blob/main/deploy/compose.yaml) runs `ghcr.io/hizkifw/paduraksa:main`, which CI publishes from every commit on `main` that passes, for amd64 and arm64. To follow stable releases in the 0.1 series, change the image to `ghcr.io/hizkifw/paduraksa:0.1`. Use `:0.1.0` for that specific release or pin a digest for an exact build. See [Upgrading](upgrading.md).
+[`deploy/compose.yaml`](https://github.com/hizkifw/paduraksa/blob/main/deploy/compose.yaml) runs `ghcr.io/hizkifw/paduraksa:main`, which CI publishes from every commit on `main` that passes, for amd64 and arm64. To follow stable releases in the 0.2 series, change the image to `ghcr.io/hizkifw/paduraksa:0.2`. Use `:0.2.0` for that specific release or pin a digest for an exact build. See [Upgrading](upgrading.md).
 
 `master.key` is the vault's master key. It is mounted as a Docker secret, so it is not in the data volume, and Compose refuses to start without the file.
 

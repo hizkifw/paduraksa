@@ -2,7 +2,7 @@
 
 Before you upgrade, make a [backup](backups.md) and read the [changelog](../changelog.md). Keep the backup and the current image reference for rollback. Restore checks the archive format and database migrations. If the target build does not recognize them, upgrade it before restoring.
 
-The shipped Compose file tracks `:main`. For stable releases in the 0.1 series use `image: ghcr.io/hizkifw/paduraksa:0.1`. If you pinned a full version such as `:0.1.0` or a digest, edit the image reference before pulling. A pull alone keeps that selection.
+The shipped Compose file tracks `:main`. For stable releases in the 0.2 series use `image: ghcr.io/hizkifw/paduraksa:0.2`. If you pinned a full version such as `:0.2.0` or a digest, edit the image reference before pulling. A pull alone keeps that selection.
 
 With the published image (the default compose file):
 

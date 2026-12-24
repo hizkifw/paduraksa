@@ -8,7 +8,7 @@
 # serves H1/H2 over 443/tcp.
 services:
   paduraksa:
-    # CI publishes :main after successful builds (amd64 and arm64). To follow stable 0.1 releases, use :0.1.
+    # CI publishes :main after successful builds (amd64 and arm64). To follow stable 0.2 releases, use :0.2.
     # To build from a checkout instead, run compose from its deploy/ directory with these lines next to
     # `image:` (which then names the local build) and start it with `docker compose up -d --build`:
     #   build:

@@ -23,6 +23,7 @@ Section numbers written as `(§7.4)` in the entries below refer to the numbering
 | 17 | `docs/PLAN.md` (open questions) |
 
 ## Unreleased
+## v0.2.0 (2026-12-24)
 
 ### Upgrade notes
 
