@@ -48,6 +48,7 @@ internal sealed class NotificationOutbox(IDbContextFactory<ConfigDbContext> cont
     /// <returns>The channels that have new deliveries, to be woken.</returns>
     public async Task<IReadOnlyCollection<NotificationChannelId>> StoreAsync(IReadOnlyList<BufferedEvent> events, CancellationToken cancellationToken)
     {
+        using var write = stats.BeginPendingWrite();
         return await contexts.UseAsync(async context =>
         {
             var channels = await context.NotificationChannels.AsNoTracking().Where(c => c.Enabled).ToListAsync(cancellationToken).ConfigureAwait(false);
@@ -97,6 +98,7 @@ internal sealed class NotificationOutbox(IDbContextFactory<ConfigDbContext> cont
     /// </summary>
     public async Task<IReadOnlyList<NotificationChannelId>> RecoverAsync(DateTimeOffset oldest, DateTimeOffset now, CancellationToken cancellationToken)
     {
+        using var write = stats.BeginPendingWrite();
         return await contexts.UseAsync(async context =>
         {
             var orphans = await context.NotificationDeliveries
@@ -145,10 +147,15 @@ internal sealed class NotificationOutbox(IDbContextFactory<ConfigDbContext> cont
     /// <summary>Counts the pending deliveries again, so the queue-depth gauge cannot drift from what the table holds (a channel deleted through the service, a manual retry).</summary>
     public async Task RefreshPendingAsync(CancellationToken cancellationToken)
     {
-        await contexts.UseAsync(async context =>
+        if (stats.BeginRecount() is not { } version)
         {
-            stats.PendingSet(await context.NotificationDeliveries.AsNoTracking().CountAsync(d => d.State == NotificationDeliveryState.Pending, cancellationToken).ConfigureAwait(false));
-        }, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        var count = await contexts.UseAsync(
+            context => context.NotificationDeliveries.AsNoTracking().CountAsync(d => d.State == NotificationDeliveryState.Pending, cancellationToken),
+            cancellationToken).ConfigureAwait(false);
+        stats.FinishRecount(version, count);
     }
 
     /// <summary>When the channel's earliest retry that is not due yet comes due; null when it has none. While there is one, the channel's newer deliveries wait behind it, as its messages always have.</summary>
@@ -172,6 +179,7 @@ internal sealed class NotificationOutbox(IDbContextFactory<ConfigDbContext> cont
     /// </summary>
     public async Task<IReadOnlyList<DeliveryGroup>> ClaimAsync(NotificationChannelId channel, NotificationChannelKind kind, DateTimeOffset now, DateTimeOffset oldest, int limit, CancellationToken cancellationToken)
     {
+        using var write = stats.BeginPendingWrite();
         return await contexts.UseAsync(async context =>
         {
             var due = context.NotificationDeliveries
@@ -327,6 +335,7 @@ internal sealed class NotificationOutbox(IDbContextFactory<ConfigDbContext> cont
     /// <returns>How many rows changed.</returns>
     public async Task<int> RecordAsync(DeliveryGroup group, NotificationDeliveryState state, string? error, DateTimeOffset now, DateTimeOffset? retryAt, CancellationToken cancellationToken)
     {
+        using var write = stats.BeginPendingWrite();
         var rows = group.Rows;
         var attempts = group.Attempts + 1;
         DateTimeOffset? sentAt = state == NotificationDeliveryState.Sent ? now : null;
@@ -359,6 +368,7 @@ internal sealed class NotificationOutbox(IDbContextFactory<ConfigDbContext> cont
     /// <summary>Marks a deleted channel's pending deliveries dropped (a worker found its channel gone).</summary>
     public async Task<int> DropPendingAsync(NotificationChannelId channel, NotificationChannelKind? kind, string reason, DateTimeOffset now, CancellationToken cancellationToken)
     {
+        using var write = stats.BeginPendingWrite();
         return await contexts.UseAsync(async context =>
         {
             var dropped = await DropPendingAsync(context, channel, reason, now, cancellationToken).ConfigureAwait(false);

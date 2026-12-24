@@ -23,6 +23,7 @@ Section numbers written as `(§7.4)` in the entries below refer to the numbering
 | 17 | `docs/PLAN.md` (open questions) |
 
 ## Unreleased
+
 ## v0.2.0 (2026-12-24)
 
 ### Upgrade notes
@@ -36,6 +37,7 @@ Section numbers written as `(§7.4)` in the entries below refer to the numbering
 - Updated YamlDotNet to 18.1.2 for GHSA-r5w3-c3gf-w53h.
 - Fixed failover ordering by upstream URL, per-pool sticky cookies, absolute redirects on prefix-stripping routes and stale health after disabling checks. Existing sticky sessions get a new cookie on their first request to each pool.
 - Kept notification digests together across retries and preserved each new delivery's retry budget. Delayed ACME registration now respects certificate deletion.
+- Fixed a race that could leave the notification queue depth stale when a worker finished during a recount.
 - Fixed stale draft reviews, validation of duplicate destinations and cancellation during cleanup after a config commit.
 - Weekly and monthly analytics include the first UTC hour after detailed data expires.
 

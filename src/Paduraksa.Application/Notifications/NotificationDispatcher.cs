@@ -148,8 +148,9 @@ public sealed partial class NotificationDispatcher : BackgroundService, INotific
         try
         {
             var now = _time.GetUtcNow();
-            Wake(await _outbox.RecoverAsync(now - Options.MaxDeliveryAge, now, cancellationToken).ConfigureAwait(false));
+            var recovered = await _outbox.RecoverAsync(now - Options.MaxDeliveryAge, now, cancellationToken).ConfigureAwait(false);
             await _outbox.RefreshPendingAsync(cancellationToken).ConfigureAwait(false);
+            Wake(recovered);
             _recovered = true;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -257,8 +258,8 @@ public sealed partial class NotificationDispatcher : BackgroundService, INotific
                     }
 
                     // Whatever happened at start (or since), a channel with something due has a worker: the safety net under every other wake.
-                    Wake(await _outbox.ChannelsWithDueAsync(_time.GetUtcNow(), cancellationToken).ConfigureAwait(false));
                     await _outbox.RefreshPendingAsync(cancellationToken).ConfigureAwait(false);
+                    Wake(await _outbox.ChannelsWithDueAsync(_time.GetUtcNow(), cancellationToken).ConfigureAwait(false));
                     if (_time.GetUtcNow() >= nextPrune)
                     {
                         var removed = await PruneAsync(cancellationToken).ConfigureAwait(false);

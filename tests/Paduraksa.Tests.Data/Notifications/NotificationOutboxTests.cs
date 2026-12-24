@@ -17,6 +17,32 @@ public sealed class NotificationOutboxTests : OutboxTestBase
         new(NotificationEventId.New(), Event(kind, title), at);
 
     [Fact]
+    public async Task ARecountCannotOverwriteAConcurrentDeliveryDrop()
+    {
+        var channel = await AddChannel();
+        _ = await LeftBehind(channel, TimeSpan.FromMinutes(1));
+        NotificationStats stats = new();
+        NotificationOutbox outbox = new(Db.Factory, stats);
+        await outbox.RefreshPendingAsync(Ct);
+        Assert.Equal(1, stats.Pending);
+
+        var snapshot = stats.BeginRecount();
+        Assert.NotNull(snapshot);
+        _ = await outbox.DropPendingAsync(channel, NotificationChannelKind.Webhook, NotificationOutbox.ChannelPaused, T0, Ct);
+        stats.FinishRecount(snapshot.Value, 1);
+        Assert.Equal(0, stats.Pending);
+
+        using (stats.BeginPendingWrite())
+        {
+            Assert.Null(stats.BeginRecount());
+        }
+
+        _ = await LeftBehind(channel, TimeSpan.Zero);
+        await outbox.RefreshPendingAsync(Ct);
+        Assert.Equal(1, stats.Pending);
+    }
+
+    [Fact]
     public async Task EachEventGetsOneDeliveryPerEnabledSubscribedChannelAndAnEventNobodyWantsIsStillStored()
     {
         var down = await AddChannel(NotificationChannelKind.Webhook, true, NotificationEventKind.UpstreamDown);

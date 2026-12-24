@@ -15,6 +15,9 @@ public sealed class NotificationStats
     private static readonly NotificationChannelKind[] Kinds = [.. Enum.GetValues<NotificationChannelKind>()];
 
     private readonly long[] _ended = new long[Kinds.Length * Outcomes.Length];
+    private readonly Lock _pendingLock = new();
+    private long _pendingVersion;
+    private int _pendingWriters;
     private long _pending;
     private long _bufferDropped;
 
@@ -44,7 +47,47 @@ public sealed class NotificationStats
 
     internal void PendingAdded(long count) => Interlocked.Add(ref _pending, count);
 
-    internal void PendingSet(long count) => Interlocked.Exchange(ref _pending, count);
+    // A recount can see a write before its counter update, or finish after a newer update. Discard overlapping
+    // snapshots in either case. The lock protects only the bookkeeping, never a database call or a send.
+    internal PendingWrite BeginPendingWrite()
+    {
+        lock (_pendingLock)
+        {
+            _pendingWriters++;
+            _pendingVersion++;
+            return new PendingWrite(this);
+        }
+    }
+
+    internal readonly struct PendingWrite(NotificationStats owner) : IDisposable
+    {
+        public void Dispose()
+        {
+            lock (owner._pendingLock)
+            {
+                owner._pendingWriters--;
+            }
+        }
+    }
+
+    internal long? BeginRecount()
+    {
+        lock (_pendingLock)
+        {
+            return _pendingWriters == 0 ? _pendingVersion : null;
+        }
+    }
+
+    internal void FinishRecount(long version, long count)
+    {
+        lock (_pendingLock)
+        {
+            if (_pendingVersion == version)
+            {
+                _ = Interlocked.Exchange(ref _pending, count);
+            }
+        }
+    }
 
     internal void BufferDrop() => Interlocked.Increment(ref _bufferDropped);
 
