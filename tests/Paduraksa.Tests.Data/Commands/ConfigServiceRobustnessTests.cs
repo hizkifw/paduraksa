@@ -100,11 +100,12 @@ public sealed class ConfigServiceRobustnessTests
         var created = await h.RunAsync(new UpsertUpstreamCommand(upstream));
         Assert.Equal(ConfigCommandStatus.Committed, created.Status);
         var first = upstream.Destinations.Single();
-        var result = await h.RunAsync(new UpsertUpstreamCommand(upstream with
+        var duplicate = upstream with
         {
             Version = created.Version!.Value,
             Destinations = [first, first with { Address = "http://other:80" }],
-        }) { DryRun = dryRun });
+        };
+        var result = await h.RunAsync(new UpsertUpstreamCommand(duplicate) { DryRun = dryRun });
         Assert.Equal(ConfigCommandStatus.Invalid, result.Status);
         Assert.Contains(result.Errors, error => error.Code == ConfigErrorCodes.IdDuplicate && error.Path == "/destinations/1/id");
         Assert.Single(await h.RevisionsAsync());
