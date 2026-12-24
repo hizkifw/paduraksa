@@ -186,6 +186,8 @@ Under them, the **Security** section shows what the gate refused over the same r
 - User agents are the raw strings the clients sent.
 - Visitors and the tables are approximate by design, and the page says so. The visitor count is within about 1.6 %.
 
+The week and month start at the beginning of the UTC hour containing the seven-day or thirty-day cutoff. For example, a week viewed at 12:30 UTC includes traffic from 12:00 UTC seven days ago. Five-minute detail expires after two days.
+
 Analytics are kept for the retention period, and finer detail for a shorter time. The retention is a [server setting](server-settings.md) (Settings, Server, live). The write interval is described here.
 
 | Setting | Default | What |

@@ -488,6 +488,7 @@ public sealed partial class NotificationDispatcher : BackgroundService, INotific
                 return null;
             }
 
+            await owner._outbox.MarkSendingAsync(group, owner._time.GetUtcNow(), cancellationToken).ConfigureAwait(false);
             var message = NotificationAddress.Message(group.Message, owner.Options) with { EventId = group.EventId };
             string? failure = null;
             var transient = true;

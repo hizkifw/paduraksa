@@ -294,7 +294,7 @@ public sealed class NotificationWorkerTests : OutboxTestBase
     }
 
     [Fact]
-    public async Task NewDeliveriesWaitBehindARetryAndGoOutWithItInOrder()
+    public async Task NewDeliveriesWaitBehindARetryAndKeepTheirOwnIdentity()
     {
         var channel = await AddChannel();
         Sender.Script(channel, Transient());
@@ -306,12 +306,14 @@ public sealed class NotificationWorkerTests : OutboxTestBase
         dispatcher.Publish(Event(title: "Upstream second is down"));
         await SettledAsync(() => dispatcher.Routed >= 2);
 
-        // The second is due, but the first is retrying in 15 s: it waits, and does not jump the queue. When the retry comes due they go out together.
+        // The second is due, but the first is retrying in 15 s: it waits, and does not jump the queue. When due, the retry keeps its original event ID.
         await AdvanceAsync(TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(1));
         Assert.Single(Sender.Sent);
-        await AdvanceUntilAsync(() => Sender.Sent.Count >= 2, TimeSpan.FromSeconds(1), TimeSpan.FromMinutes(1));
+        await AdvanceUntilAsync(() => Sender.Sent.Count >= 3, TimeSpan.FromSeconds(1), TimeSpan.FromMinutes(1));
 
-        Assert.Equal(["Upstream first is down", "2 notifications: upstreams down"], Sender.Sent.Select(s => s.Message.Title));
+        Assert.Equal(["Upstream first is down", "Upstream first is down", "Upstream second is down"], Sender.Sent.Select(s => s.Message.Title));
+        Assert.Equal(Sender.Sent[0].Message.EventId, Sender.Sent[1].Message.EventId);
+        Assert.NotEqual(Sender.Sent[0].Message.EventId, Sender.Sent[2].Message.EventId);
     }
 
     [Fact]

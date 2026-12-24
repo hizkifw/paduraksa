@@ -223,4 +223,54 @@ public sealed class NotificationOutboxTests : OutboxTestBase
         await using var context = Db.NewContext();
         _ = await context.NotificationDeliveries.Where(d => d.Id == id).ExecuteUpdateAsync(s => s.SetProperty(d => d.State, state), Ct);
     }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task ARetriedDigestKeepsItsEntireMembershipWhenNewArrivalsFillTheClaim(int retryLimit)
+    {
+        var channel = await AddChannel();
+        var outbox = Outbox();
+        _ = await LeftBehind(channel, TimeSpan.FromMinutes(2));
+        _ = await LeftBehind(channel, TimeSpan.FromMinutes(1));
+        var digest = Assert.Single(await outbox.ClaimAsync(channel, NotificationChannelKind.Webhook, T0, T0.AddHours(-1), 2, Ct));
+        Assert.Equal(2, digest.Rows.Count);
+        _ = await outbox.RecordAsync(digest, NotificationDeliveryState.Pending, "retry", T0, T0.AddSeconds(15), Ct);
+        _ = await LeftBehind(channel, TimeSpan.Zero, nextAttemptAt: T0.AddSeconds(5));
+        var retry = Assert.Single(await outbox.ClaimAsync(channel, NotificationChannelKind.Webhook, T0.AddSeconds(15), T0.AddHours(-1), retryLimit, Ct));
+        Assert.Equal(digest.EventId, retry.EventId);
+        Assert.Equal(digest.Rows, retry.Rows);
+        Assert.Equal(digest.Message.Body, retry.Message.Body);
+        _ = await outbox.RecordAsync(retry, NotificationDeliveryState.Sent, null, T0.AddSeconds(15), null, Ct);
+        var fresh = Assert.Single(await outbox.ClaimAsync(channel, NotificationChannelKind.Webhook, T0.AddSeconds(15), T0.AddHours(-1), 2, Ct));
+        Assert.NotEqual(digest.EventId, fresh.EventId);
+    }
+
+    [Fact]
+    public async Task AFreshDeliveryKeepsItsBudgetBesideASingletonOnItsLastRetry()
+    {
+        var channel = await AddChannel();
+        var outbox = Outbox();
+        var (previous, _) = await LeftBehind(channel, TimeSpan.FromMinutes(2), attempts: 4);
+        var (_, fresh) = await LeftBehind(channel, TimeSpan.FromMinutes(1));
+        var groups = await outbox.ClaimAsync(channel, NotificationChannelKind.Webhook, T0, T0.AddHours(-1), 2, Ct);
+        Assert.Equal(4, Assert.Single(groups, g => g.EventId == previous.ToString()).Attempts);
+        Assert.Equal(0, Assert.Single(groups, g => g.Rows.Contains(fresh)).Attempts);
+    }
+
+    [Fact]
+    public async Task ACrashBeforeRecordingASingletonSendKeepsItsEventIdOnRestart()
+    {
+        var channel = await AddChannel();
+        var outbox = Outbox();
+        _ = await LeftBehind(channel, TimeSpan.FromMinutes(1));
+        var first = Assert.Single(await outbox.ClaimAsync(channel, NotificationChannelKind.Webhook, T0, T0.AddHours(-1), 2, Ct));
+        await outbox.MarkSendingAsync(first, T0, Ct);
+        _ = await LeftBehind(channel, TimeSpan.Zero);
+
+        var resumed = await Outbox().ClaimAsync(channel, NotificationChannelKind.Webhook, T0, T0.AddHours(-1), 2, Ct);
+        Assert.Equal(2, resumed.Count);
+        Assert.Equal(first.EventId, resumed[0].EventId);
+        Assert.Equal(first.Rows, resumed[0].Rows);
+    }
 }

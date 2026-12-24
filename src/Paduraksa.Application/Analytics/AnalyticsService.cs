@@ -75,6 +75,13 @@ public sealed class AnalyticsService(AnalyticsRollupStore store, TrafficAnalytic
 
         var (span, step) = Reach(range);
         var from = at - span;
+        // Five-minute rows expire after two days. Include the entire first UTC hour for long
+        // windows so its traffic survives pruning and the start stays stable as the job runs.
+        if (range is MetricsRange.Week or MetricsRange.Month)
+        {
+            from = from.AddTicks(-(from.Ticks % TimeSpan.TicksPerHour));
+        }
+
         var read = await store.ReadAsync(scope, from, at, Coarsest(range), cancellationToken).ConfigureAwait(false);
         var overview = Build(range, step, host, unmatched, at, from, read.Rows, read.Unwritten, live.Live(scope.Subject, host ?? default));
         Keep(range, scope, at, overview);

@@ -712,7 +712,9 @@ A unique index on (tier, subject, host, start) and one on (tier, start).
 `AnalyticsService` reads:
 - **daily rows** for the whole rolled-up days inside the range (only the month, whose step is a day);
 - **hourly rows** for the whole rolled-up hours of what is left (the day and the week);
-- **five-minute rows** for the edges and the hours not rolled up yet (the hour reads only these).
+- **five-minute rows** for recent edges and the hours not rolled up yet (the hour reads only these).
+
+The week and month start at the UTC hour containing the cutoff. This includes the first hour once, even after the five-minute rows have expired.
 
 The steps are 5 minutes (hour), 1 hour (day), 3 hours (week) and 1 day (month). `EXPLAIN QUERY PLAN` tests pin every read to an index (all hosts use the (tier, start) walk, one host a seek on (tier, subject, host, start), coverage the same).
 
@@ -879,7 +881,7 @@ Config database, migration `NotificationOutbox`, `Int64Ordered` IDs `nev_`, `ndl
 
 One per channel: a task, created by the first wake or at start for a channel with pending rows. The flusher wakes it in process. A slow poll (`PollInterval`, 30 s) is the safety net, and a retry's own time is the usual wake.
 
-**The first send goes at once.** If a channel has not sent within the last `CoalesceWindow` (3 s), it claims what is due the moment it is woken. If it has (a burst), it waits out the rest of the window. It **claims the due `pending` rows** (`next attempt <= now`, in due order, at most `ClaimBatchSize` (500) a pass, going on at once when a pass was full).
+**The first send goes at once.** If a channel has not sent within the last `CoalesceWindow` (3 s), it claims what is due the moment it is woken. If it has (a burst), it waits out the rest of the window. It **claims the due `pending` rows** (`next attempt <= now`, up to `ClaimBatchSize` (500) a pass, going on at once when a pass was full). A previous claim stays together even if the limit shrinks on restart.
 
 **Coalescing.**
 - The first event of a burst goes alone. The second and later ones, which arrive inside the window, go together.
@@ -891,7 +893,7 @@ One per channel: a task, created by the first wake or at start for a channel wit
 
 **Retry** schedule: 15 s, 1, 4 and 16 minutes after a transient failure. A transient failure is a network error, 408, 425, 429, 5xx, or a 4xx mail reply. A permanent one (401, 403, other 4xx, a refused login, a missing secret) is final at once and recorded. The schedule is kept in the row (attempts, next attempt), so it survives a restart. The channel keeps **last sent** and **last error** for the dashboard.
 
-**Ordering.** While a channel has a retry waiting, its newer deliveries wait behind it (an "up" never overtakes its "down") and are digested with it when it comes due.
+**Ordering.** While a channel has a retry waiting, its newer deliveries wait behind it (an "up" never overtakes its "down") and keep their own retry budget. The worker claims complete pending digests and automatic retries before filling the remaining capacity with new events. A single event is marked with its attempt time before sending so a crash cannot fold it into another digest on restart.
 
 **Concurrency rules.**
 - One process, one worker per channel, one send at a time. A row cannot be sent twice in process.

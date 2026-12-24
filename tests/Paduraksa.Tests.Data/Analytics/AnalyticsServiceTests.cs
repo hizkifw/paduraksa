@@ -60,6 +60,30 @@ public sealed class AnalyticsServiceTests
         TotalTicks = ms * TimeSpan.TicksPerMillisecond,
     };
 
+    [Theory]
+    [InlineData(MetricsRange.Week, 7)]
+    [InlineData(MetricsRange.Month, 30)]
+    public async Task LongRangesIncludeTheFirstHourExactlyOnceAfterFineRowsExpire(MetricsRange range, int days)
+    {
+        await using var database = await TestConfigDatabase.CreateAsync();
+        using var rig = new Rig(database);
+        var now = Noon.AddDays(days).AddMinutes(30);
+        rig.Time.Now = now;
+        var outside = Noon.AddMinutes(-5);
+        var inside = Noon.AddMinutes(45);
+        await rig.StoreAsync(
+            Coverage(outside), AnalyticsRollupStoreTests.Host(App, outside, 99),
+            Coverage(Noon), AnalyticsRollupStoreTests.Host(App, Noon, 3),
+            Coverage(inside), AnalyticsRollupStoreTests.Host(App, inside, 12));
+        await rig.Store.RollUpAsync(now, Ct);
+        await rig.Store.PruneAsync(now.AddDays(-90), now.AddDays(-2), Ct);
+
+        var overview = await rig.Service.ReadOverviewAsync(range, App, false, Ct);
+
+        Assert.Equal(15, overview.Totals.Requests);
+        Assert.Equal(600, overview.Totals.CoveredSeconds);
+    }
+
     [Fact]
     public async Task AnInstallWithNothingRecordedHasAnEmptyOverview()
     {

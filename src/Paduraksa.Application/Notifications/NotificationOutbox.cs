@@ -174,13 +174,39 @@ internal sealed class NotificationOutbox(IDbContextFactory<ConfigDbContext> cont
     {
         return await contexts.UseAsync(async context =>
         {
-            var rows = await context.NotificationDeliveries
-                .Where(d => d.ChannelId == channel && d.State == NotificationDeliveryState.Pending && d.NextAttemptAt <= now)
-                .OrderBy(d => d.NextAttemptAt).Take(limit)
+            var due = context.NotificationDeliveries
+                .Where(d => d.ChannelId == channel && d.State == NotificationDeliveryState.Pending && d.NextAttemptAt <= now);
+            var rows = await due.OrderBy(d => d.NextAttemptAt).Take(limit)
                 .ToListAsync(cancellationToken).ConfigureAwait(false);
             if (rows.Count == 0)
             {
                 return [];
+            }
+
+            if (rows.Count == limit)
+            {
+                // A retry's due time can sort behind hundreds of newer arrivals. The previous claim's messages
+                // go first and keep all their members, even if the batch size shrank across a restart.
+                // The worker stops at the first retry. Manual retries (attempts reset to zero) are due
+                // in normal queue order and must still be subject to the batch limit.
+                var claimed = await due.Where(d => d.DigestId != null || d.Attempts > 0)
+                    .OrderBy(d => d.NextAttemptAt).Take(limit)
+                    .ToListAsync(cancellationToken).ConfigureAwait(false);
+                if (claimed.Count == limit && claimed.Any(d => d.DigestId != null))
+                {
+                    // Bound the number of retries selected, then finish only those digests that made the cut.
+                    var digests = claimed.Where(d => d.DigestId != null).Select(d => d.DigestId!.Value).Distinct().ToList();
+                    var members = await due.Where(d => d.DigestId != null && digests.Contains(d.DigestId.Value))
+                        .ToListAsync(cancellationToken).ConfigureAwait(false);
+                    claimed.RemoveAll(d => d.DigestId != null);
+                    claimed.AddRange(members);
+                }
+
+                if (claimed.Count > 0)
+                {
+                    claimed.AddRange(rows.Where(r => r.DigestId is null && r.Attempts == 0).Take(Math.Max(0, limit - claimed.Count)));
+                    rows = claimed;
+                }
             }
 
             var eventIds = rows.Select(r => r.EventId).Distinct().ToList();
@@ -232,7 +258,10 @@ internal sealed class NotificationOutbox(IDbContextFactory<ConfigDbContext> cont
         row.NextAttemptAt = now;
     }
 
-    /// <summary>The rows in event order, grouped: those already in a digest stay together; the rest of a digestible kind become a digest when there are several.</summary>
+    private static bool IsFresh(NotificationDeliveryRow row) =>
+        row.DigestId is null && row.Attempts == 0 && row.LastAttemptAt is null;
+
+    /// <summary>Only unattempted events can form a new digest. Retries keep their identity and retry budget.</summary>
     private static List<DeliveryGroup> Group(List<NotificationDeliveryRow> rows, Dictionary<NotificationEventId, NotificationEventRow> events, out bool assigned)
     {
         assigned = false;
@@ -243,7 +272,7 @@ internal sealed class NotificationOutbox(IDbContextFactory<ConfigDbContext> cont
             found.Add((members[0].EventId, Digest(members, events, batch.Key)));
         }
 
-        var fresh = rows.Where(r => r.DigestId is null).ToList();
+        var fresh = rows.Where(IsFresh).ToList();
         foreach (var kind in fresh.Select(r => events[r.EventId].Kind).Distinct().Where(Digestible.Contains).ToList())
         {
             var members = fresh.Where(r => events[r.EventId].Kind == kind).ToList();
@@ -253,9 +282,12 @@ internal sealed class NotificationOutbox(IDbContextFactory<ConfigDbContext> cont
             }
 
             var digest = NotificationDigestId.New();
+            // Expire the whole digest together if the process stops before recording the first attempt.
+            var dueAt = members.Min(m => m.NextAttemptAt);
             foreach (var member in members)
             {
                 member.DigestId = digest;
+                member.NextAttemptAt = dueAt;
             }
 
             assigned = true;
@@ -263,7 +295,7 @@ internal sealed class NotificationOutbox(IDbContextFactory<ConfigDbContext> cont
             _ = fresh.RemoveAll(members.Contains);
         }
 
-        foreach (var row in fresh)
+        foreach (var row in rows.Where(r => r.DigestId is null))
         {
             found.Add((row.EventId, new DeliveryGroup([row.Id], ToNotification(events[row.EventId]), row.EventId.ToString(), row.Attempts)));
         }
@@ -276,6 +308,20 @@ internal sealed class NotificationOutbox(IDbContextFactory<ConfigDbContext> cont
         members.Count == 1 ? ToNotification(events[members[0].EventId]) : NotificationText.Digest([.. members.Select(m => ToNotification(events[m.EventId]))]),
         digest.ToString(),
         members.Max(m => m.Attempts));
+
+    /// <summary>Keep a single event from joining a digest if the process stops after sending but before recording the result.</summary>
+    public async Task MarkSendingAsync(DeliveryGroup group, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        if (group.Rows.Count == 1 && group.Attempts == 0 && Digestible.Contains(group.Message.Kind))
+        {
+            var id = group.Rows[0];
+            await contexts.UseAsync(async context =>
+            {
+                _ = await context.NotificationDeliveries.Where(d => d.Id == id && d.State == NotificationDeliveryState.Pending)
+                    .ExecuteUpdateAsync(s => s.SetProperty(d => d.LastAttemptAt, now), cancellationToken).ConfigureAwait(false);
+            }, cancellationToken).ConfigureAwait(false);
+        }
+    }
 
     /// <summary>Records how a group's send went. Only rows still pending are touched, so a delivery dropped meanwhile (its channel was deleted or paused) stays dropped.</summary>
     /// <returns>How many rows changed.</returns>
