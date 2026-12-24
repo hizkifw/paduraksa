@@ -209,11 +209,12 @@ Add channels (ntfy, Gotify, Discord, a webhook, email) in the dashboard under Se
 | `Paduraksa__Notifications__MaxDeliveryAge` | `01:00:00` | Paduraksa marks a message that is still waiting after this long as expired instead of sending it, so a long outage does not end in a burst of stale messages (1 minute to 7 days) |
 | `Paduraksa__Notifications__HistoryRetention` | `14.00:00:00` | How long a finished event and its deliveries stay in the notification history (1 hour to 5 years). Older ones are deleted hourly |
 
-**Delivery is durable and at least once.** A restart, a crash or a channel that is down loses no event, apart from those in the last quarter second before a kill.
+**Pending deliveries survive a restart once written to the database.** A crash can lose buffered events, normally up to a quarter second of traffic. If the database is unavailable, the buffer can hold older events and drops the oldest when full.
 
-- Paduraksa retries a failed delivery after 15 seconds, then 1, 4 and 16 minutes, and the retries continue after a restart.
+- Paduraksa retries a temporary failure after 15 seconds, then 1, 4 and 16 minutes. A permanent failure ends delivery immediately.
+- A digest keeps its original events and ID on automatic retries. New events get their own retry schedule.
 - If Paduraksa crashes after a service accepts a message but before it records the delivery, it sends the message again at the next start, so a message can arrive twice.
-- A webhook receiver can drop the repeat by its **event ID**: `eventId` in the JSON body and the `X-Paduraksa-Event-Id` header. Both are signed if the channel has a signing key. The ID is the same on every resend, and a digest has its own.
+- A webhook receiver can drop the repeat by its **event ID**: `eventId` in the JSON body and the `X-Paduraksa-Event-Id` header. When the channel uses a signing key, the signature covers the timestamp and body, including the ID in the body. The ID is the same on every resend, and a digest has its own.
 - Settings, Notification history lists every event and delivery, and you can resend a failed or expired one. `/metrics` shows the queue depth and the deliveries sent, failed, expired and dropped, by kind of channel.
 
 A channel's secrets (a webhook URL, a token, an SMTP password) are stored in the vault and never shown again. They never appear in the config, the audit log or a backup of the config alone.

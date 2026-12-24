@@ -5,7 +5,7 @@ Paduraksa's process settings come from `appsettings.json` and environment variab
 These are settings for the **process** (ports, files, limits, retention). Hosts, routes, certificates and policies are config, changed in the dashboard or API: see the [user guide](../guide/getting-started.md).
 
 - Invalid settings stop the start: standard error shows `Invalid configuration:` and one line per problem, and the exit code is 3. Any other failure to start prints `Paduraksa failed to start: ...` with exit code 2. `PADURAKSA_DEBUG=1` adds the stack trace.
-- A relative `Paduraksa__DataDirectory` resolves against the application's directory (`/data` in the image), and a leading `~` is refused.
+- A relative `Paduraksa__DataDirectory` resolves against the application's directory (`/app` in the image). The image sets the absolute path `/data`, and the systemd unit sets `/var/lib/paduraksa`. A leading `~` is refused.
 - Durations are `[d.]hh:mm:ss`, for example `00:00:15` or `30.00:00:00`.
 - Settings are read once at start, so restart after changing them.
 - The **[server settings](../guide/server-settings.md)** are the exception: retention, the admin sign-in policy, notification timing, the access log's query strings, the Cloudflare range refresh, the DNS-01 check and wait, MCP and the public connection limits. They can also be set in the dashboard (Settings, Server), and most apply live. A value set here wins and shows read-only there.

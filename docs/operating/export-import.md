@@ -40,11 +40,13 @@ A user's `credentialId` must be one the vault holds a password under. Set the pa
 
 ## The CLI
 
-The CLI is a client of the running instance's admin API, like any script. It needs an API token with `config:read` to export and `config:write` to import, given in a file or the environment, never on the command line:
+The CLI is a client of the running instance's admin API, like any script. It needs an API token with `config:read` to export and `config:write` to import, given in a file or the environment. An import that changes [server settings](../guide/server-settings.md) also requires `server:write`.
 
-```sh
+```bash
 # The token, from the environment (or pass --token-file /path/to/token)
-export PADURAKSA_TOKEN=pdk_...
+read -rs -p 'API token: ' PADURAKSA_TOKEN
+printf '\n'
+export PADURAKSA_TOKEN
 
 # Export the live config (--revision rev_... for a past one, --output FILE)
 paduraksa config export > paduraksa.yaml

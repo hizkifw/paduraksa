@@ -107,7 +107,7 @@ These are the commands. The steps, and what to do when one goes wrong, are in [B
 
 ## Config export and import
 
-`config export` and `config import` are clients of the running instance's admin API. They never touch the database, and need an API token with `config:read` to export and `config:write` to import. The steps are in [Export and import](../operating/export-import.md#the-cli); these are the options.
+`config export` and `config import` are clients of the running instance's admin API. They never touch the database, and need an API token with `config:read` to export and `config:write` to import. An import that changes [server settings](../guide/server-settings.md) also requires `server:write`, even on a dry run. The steps are in [Export and import](../operating/export-import.md#the-cli); these are the options.
 
 Options of `config import`:
 

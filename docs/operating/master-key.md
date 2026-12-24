@@ -6,7 +6,7 @@ The master key opens `vault.db`, which holds every certificate key, DNS and noti
 
 Paduraksa reads the key from, in this order:
 
-1. **`PADURAKSA_MASTER_KEY_FILE`**, the path of a file. The shipped `deploy/compose.yaml` sets it to a Docker secret, and the systemd unit to a `LoadCredential` file. A copy of the data directory then does not include your keys. Use this for anything beyond a first try.
+1. **`PADURAKSA_MASTER_KEY_FILE`**, the path of a file. The shipped `deploy/compose.yaml` sets it to a Docker secret, and the systemd unit to a `LoadCredential` file. A copy of the data directory then leaves out the master key, provided no older copy remains there. Use this for anything beyond a first try.
 2. `PADURAKSA_MASTER_KEY`, the key itself in the environment. `docker inspect` shows it, so a file is better.
 3. `/data/master.key`, generated on the first start when neither is set. It sits beside `vault.db`, so **a copy of `/data` is a copy of every secret**. The Overview warns about this until you move the key.
 
@@ -35,26 +35,31 @@ docker compose up -d
 
 The warning disappears after the restart. Back `master.key` up apart from the volume.
 
-If the data directory, or a backup of it, was copied while the key was in it, that copy opens everything. After the move, run `paduraksa vault rotate-kek` ([Changing the master key](#changing-the-master-key)).
+A raw copy of the data directory made while the key was in it contains both the vault and its key. Passphrase-encrypted `.pdkbak` archives exclude the master key. After the move, run `paduraksa vault rotate-kek` ([Changing the master key](#changing-the-master-key)).
 
 ## Changing the master key
 
-`paduraksa vault rotate-kek` re-encrypts every secret in the vault under a new key. **Stop the service first, and restart it afterwards.** A running process keeps the old key and cannot read what another process re-encrypted.
+`paduraksa vault rotate-kek` wraps the vault's data keys under a new master key. Old copies of the vault still open with the old key. If someone obtained both, replace the underlying credentials and certificates too. **Stop the service first, and restart it afterwards.** A running process keeps the old key and cannot read what another process re-encrypted.
 
 - With the generated `/data/master.key`, the command stores the new key itself and keeps `master.key.old`.
-- With `PADURAKSA_MASTER_KEY_FILE`, it reads the new key from a file you keep.
+- With `PADURAKSA_MASTER_KEY_FILE` or `PADURAKSA_MASTER_KEY`, it reads the new key from a file you keep. Update the external secret or environment variable yourself after the rotation succeeds.
 
-In Docker:
+With the shipped Compose file, make a [backup](backups.md) first and keep a separate copy of the current key. Choose a fresh filename for the new key. Run each step only after the previous one succeeds.
 
 ```sh
-# Stop and remove the container
+# Generate a replacement and save a separate copy before rotating
+head -c 32 /dev/urandom | base64 | sudo install -m 400 -o 10001 -g 10001 /dev/stdin new-master.key
+
+# Keep the old secret mounted while rotating
 docker compose down
+docker compose run --rm -v "$PWD/new-master.key:/new-master.key:ro" paduraksa vault rotate-kek --new-key-file /new-master.key
 
-# Re-encrypt the vault under the new key
-docker compose run --rm -v "$PWD:/keys:ro" paduraksa vault rotate-kek --new-key-file /keys/new-master.key
-
-# Put the new key where PADURAKSA_MASTER_KEY_FILE points (or let the command replace master.key), then start again
+# Only after a successful rotation, replace the Compose secret and verify the restart
+sudo mv new-master.key master.key
 docker compose up -d
+docker compose exec paduraksa paduraksa doctor
 ```
+
+With the generated key instead, the command updates `/data/master.key` itself. Skip the host-side rename and remove `/data/master.key.old` after verifying the restart.
 
 The order lets the rotation survive a crash: store the new key first, then rotate, then retire the old key. [At-rest encryption](../design/vault-and-certificates.md#at-rest-encryption) explains why.

@@ -105,6 +105,8 @@ Compose needs `stop_grace_period: 35s`. The stop can run about a reserve past `S
 - **HTTP/3** (`Listen:Https`, udp). On when `Listen:Http3` is on and libmsquic is present. Its TLS callback selects the certificate and attaches `ClientInfo`. Without libmsquic it is off, with one Information log at startup, and `Alt-Svc` is never sent.
 - **One `TlsHandshakeSelector` per process.** It is a shared singleton because its rejection counters are process state. The same options derive the compiler's `SnapshotCompilerOptions` (public port, whether H3 is advertised, the certificate resolver), so listeners and snapshots cannot disagree.
 
+**TLS key exchange.** The shared certificate selector does not select key-exchange groups. In the Docker image, OpenSSL's process-wide configuration enables `X25519MLKEM768` and `SecP384r1MLKEM1024` for TLS 1.3 over TCP. The bundled `libmsquic` uses a separate TLS implementation for QUIC and negotiates classical groups. See [Key exchange](../guide/tls.md#key-exchange) for the transport comparison and handshake checks.
+
 **Certificates.** The process's `IServerCertificateSource` is the vault's. `PlaceholderCertificates` covers the IDs the vault does not know only when `Paduraksa:Development:PlaceholderCertificate` is on ([vault-and-certificates.md](vault-and-certificates.md)).
 
 The placeholder:

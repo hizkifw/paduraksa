@@ -1,6 +1,8 @@
 # Upgrading
 
-Before you upgrade, make a [backup](backups.md) and read the [changelog](../changelog.md). A backup restores onto the same or a newer Paduraksa. Restoring a backup made by a newer version is refused, so upgrade first.
+Before you upgrade, make a [backup](backups.md) and read the [changelog](../changelog.md). Keep the backup and the current image reference for rollback. Restore checks the archive format and database migrations. If the target build does not recognize them, upgrade it before restoring.
+
+The shipped Compose file tracks `:main`. For stable releases in the 0.1 series use `image: ghcr.io/hizkifw/paduraksa:0.1`. If you pinned a full version such as `:0.1.0` or a digest, edit the image reference before pulling. A pull alone keeps that selection.
 
 With the published image (the default compose file):
 
@@ -10,11 +12,11 @@ docker compose pull
 docker compose up -d
 ```
 
-With an image you build from a checkout:
+For a [local build](docker.md#the-compose-file), enable the commented `build:` block in `deploy/compose.yaml` first. From the repository root run the following commands.
 
 ```sh
 # Update the source, then rebuild and recreate
-git pull
+git pull --ff-only
 cd deploy
 docker compose up -d --build
 ```
@@ -30,6 +32,8 @@ If you can, run it before the upgrade too. A `[info]` line about pending migrati
 
 **About Paduraksa** in the user menu (top right) shows the running version, commit and build date. Scripts can read the same from `GET /api/v1/version`.
 
-Migrations run at startup, before the listeners bind. Stop with `docker compose down`, not `kill`, so open connections get their 30-second drain.
+Migrations run at startup, before the listeners bind. Use `docker compose stop` for a graceful stop with a 30-second drain.
+
+**To roll back after a migration**, stop the service, select the previous image and [restore the pre-upgrade backup](backups.md#restore) with that image before starting it. An older build can refuse a database with newer migrations. Restoring rolls back user, session and token changes too.
 
 The compose example sets a stable `hostname`. Without one, a recreated container gets a new name, and the admin certificate is re-issued with a new serial. That is harmless, and `Paduraksa__Admin__CertificateNames` provides a stable name instead.

@@ -77,7 +77,7 @@ These [server settings](server-settings.md) limit the public listeners, not the 
 
 ## Request limits
 
-How much of a request a host takes. Paduraksa refuses a request over a limit before the upstream sees it. The limits are under **Request limits** in host settings (global defaults, a profile or a host).
+Set limits under **Request limits** in host settings (global defaults, a profile or a host).
 
 | Setting | Built-in | Range | Over it |
 |---|---|---|---|
@@ -90,6 +90,6 @@ How much of a request a host takes. Paduraksa refuses a request over a limit bef
 - If a request declares a size over the limit, it is refused at once. If it does not declare one (chunked), it is cut off mid-upload, and the client may see a reset instead of the `413`. A request that sends `Expect: 100-continue` gets the `413` first.
 - The header and URL limits count raw bytes. The URL is the target as sent, path and query.
 - Large cookies are the usual cause of a `431`.
-- Body size `0` in the global defaults means no limit anywhere.
+- Body size `0` removes the limit wherever that value is inherited. A profile, host or route can still set its own limit.
 - The limits do not apply to an upgraded WebSocket, or to a request answered before its host is known (an ACME challenge, an unknown host's answer).
 - Refusals use the built-in error pages and show in the access log.

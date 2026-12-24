@@ -157,21 +157,28 @@ The admin port's certificate is a local-CA leaf that Paduraksa manages. You cann
 
 ## Key exchange
 
-Paduraksa offers hybrid post-quantum key exchange on TLS 1.3 over TCP (HTTP/1.1 and HTTP/2). A client gets it when it offers one of these groups:
+The Docker image supports **hybrid post-quantum key exchange** for TLS 1.3 over TCP. Each hybrid group combines classical elliptic-curve key exchange with ML-KEM. This protects session key establishment. Your certificate and its signature algorithm stay the same.
 
-- `X25519MLKEM768`, which current Chrome, Edge, Firefox and Safari send by default.
-- `SecP384r1MLKEM1024`, for clients that need NIST curves and the larger ML-KEM parameter set.
+| Connection to Paduraksa | Key exchange in the Docker image |
+|---|---|
+| HTTP/1.1 or HTTP/2 over TLS 1.3, including the admin port | `X25519MLKEM768` or `SecP384r1MLKEM1024` with compatible clients. Classical groups remain available. |
+| HTTP/1.1 or HTTP/2 over TLS 1.2 | Classical only |
+| HTTP/3 over QUIC | Classical only, even though QUIC uses TLS 1.3 |
 
-A client that offers neither gets classical ECDHE (X25519, P-256, P-384, P-521) as before. TLS 1.2 never uses ML-KEM.
+**Why HTTP/3 differs.** The image uses OpenSSL 3.5 with [the shipped group list](../../deploy/openssl.cnf) for TCP. Its QUIC stack, `libmsquic` 2.6.5, uses a separate TLS implementation. Neither hybrid group works in the standard QUIC build. A client offering a hybrid and X25519 can connect over HTTP/3 with X25519. A client offering only those hybrid groups cannot complete that QUIC handshake.
 
-How it works and where it applies:
+The [experimental HTTP/3 image](../../deploy/hybrid-h3/README.md) enables both hybrid groups for incoming QUIC connections. It builds a modified MsQuic against system OpenSSL. In loopback tests, losing either of the first two client datagrams caused handshake timeouts with both hybrids. Keep this build for testing.
 
-- **OpenSSL decides.** .NET has no API to choose key-exchange groups, so OpenSSL 3.5 or later picks them. The image ships Ubuntu 26.04's OpenSSL 3.5 with [`deploy/openssl.cnf`](../../deploy/openssl.cnf) as its system OpenSSL configuration. That file keeps OpenSSL's default list and adds `SecP384r1MLKEM1024` to it.
-- **The setting is process-wide.** It covers every host, the admin port, and Paduraksa's own outgoing TLS (upstreams, ACME, DNS providers). It is not a per-host setting.
-- **HTTP/3 is not covered.** `libmsquic` carries its own TLS library, which has no ML-KEM, so QUIC still uses classical groups. To keep a host's browsers on post-quantum key exchange, turn HTTP/3 off for that host: they stay on HTTP/2.
-- **On bare metal,** the host's OpenSSL decides. See [Bare metal](../operating/bare-metal.md#post-quantum-key-exchange).
+To keep a host on TCP, turn off **HTTP/3** under the host's TLS settings. Clients can still negotiate classical groups over TCP, so this does not enforce post-quantum key exchange. The OpenSSL group list applies process-wide, including outgoing TLS over TCP. For a native installation, see [Bare metal](../operating/bare-metal.md#post-quantum-key-exchange).
 
-To check, run `openssl s_client -connect example.com:443 -groups SecP384r1MLKEM1024 < /dev/null` with OpenSSL 3.5 or later. It prints `Negotiated TLS1.3 group: SecP384r1MLKEM1024`.
+**Check the negotiated group.** With [OpenSSL 3.5 or later](https://docs.openssl.org/3.5/man1/openssl-s_client/), replace `example.com` with a host served directly by Paduraksa. If a CDN terminates TLS, the result describes the CDN's connection to you.
+
+```sh
+openssl s_client -connect example.com:443 -servername example.com -tls1_3 -alpn h2 -groups X25519MLKEM768:X25519 </dev/null
+openssl s_client -connect example.com:443 -servername example.com -quic -alpn h3 -groups X25519MLKEM768:X25519 </dev/null
+```
+
+The first command should show `Negotiated TLS1.3 group: X25519MLKEM768`. With HTTP/3 enabled and UDP 443 reachable, the second should show `ALPN protocol: h3` and `Peer Temp Key: X25519`. To check the other hybrid, replace `X25519MLKEM768` with `SecP384r1MLKEM1024` in both commands.
 
 ## HTTP/3
 

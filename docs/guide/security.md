@@ -19,9 +19,9 @@ Connection floods, slow clients, request sizes and client addresses are on [Conn
 For a request to a proxy host, the gate runs in this order, and stops at the first refusal:
 
 1. The connection stage, before TLS: the per-address cap and the deny list.
-2. The host's address and country rules. A denied address is dropped or refused here and learns nothing about the host.
-3. Request limits (`414`, `431`), then the HTTPS redirect, then `robots.txt`, then the honeypot, then the answers of Redirect and Respond hosts.
-4. Rule sets, then the route's access list (addresses, then passwords), then the rate limit, then sign-in, then the browser check.
+2. Host policies. Address and country checks can refuse a client here when no route would admit it. When all routes use the same rule set, it also runs here.
+3. Request limits (`414`, `431`), then the HTTPS redirect, then `robots.txt`, then the honeypot, maintenance mode and any fixed Redirect or Respond answer.
+4. After route matching, the route's own rules and access checks, then rate limiting, sign-in and the browser check. A declared body size over the effective limit then gets a `413`.
 
 - A rule set runs before the access list that asks for passwords, so a refused request costs no password check or rate-limit token.
 - The rate limit runs before the browser check, so a client over budget gets a `429`, not a challenge page.
@@ -173,7 +173,7 @@ How it behaves:
     - more than 64 calls in flight gives a `503` with `Retry-After: 1`.
 - `Authorization` and `Cookie` cannot be named as response headers, so the client's credentials reach the upstream as sent.
 - Paduraksa verifies an `https://` endpoint against the system roots and has no "accept any certificate" option. Use `http://` on a private network, or a certificate the host trusts.
-- Sign-in also applies to `robots.txt`, because it protects what the upstream serves.
+- Sign-in applies to `robots.txt` when the upstream serves it. A managed file is served before route matching.
 
 Provider-specific setup:
 

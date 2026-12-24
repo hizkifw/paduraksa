@@ -6,7 +6,7 @@ This is the full analysis behind the short [Threat model](../threat-model.md) pa
 
 ## In short
 
-- Assets: every key and credential sits in `vault.db`, sealed under one master key. The config database holds no secrets, and backups are sealed by one passphrase (section 2).
+- Assets: the master key protects vault entries. The config database includes password verifiers, token and session hashes, and client data. A passphrase protects each backup archive (section 2).
 - Seven trust boundaries (B1 to B7): the public listener, the gate and YARP, the admin app, the vault inside the process, the MCP child, outbound calls and the CLI with the data directory (section 3).
 - The vault is a code-structure and review boundary, not a process boundary. A memory-safety bug anywhere in the process can read keys in memory.
 - Operator and Admin are fully trusted with respect to the node's network position. `config:write` is a network pivot.
@@ -46,7 +46,7 @@ Contents: [2 Assets](#2-assets) | [3 Boundaries and flows](#3-trust-boundaries-a
 | **Audit log** | `paduraksa.db`, hash chain ([identity.md, Identity entities](identity.md#identity-entities), [config.md, The config document and the compiler](config.md#the-config-document-and-the-compiler)) | Accountability for every change and sign-in; includes client IPs | I (tamper-evidence) |
 | **Admin sessions and API tokens** | `paduraksa.db`, stored as SHA-256 of the secret (*code*: `SessionService.cs`, `ApiTokenService.cs`) | Act as a user with their permissions | C |
 | **Availability of proxied services** | The running process, snapshot, certificates | The whole point; one node, no HA ([PLAN section 0](../PLAN.md#0-goals--non-goals)) | A |
-| **Client data in transit and logs** | `/data/logs/access.log` (IPs, paths, queries, user agents, referers), analytics rollups, the live tail | Privacy of the proxied sites' visitors | C |
+| **Client data in transit and logs** | `/data/logs/access.log` (IPs, paths, queries, user agents, referers), analytics rollups, the live tail, honeypot recordings in `paduraksa.db` with full client addresses | Privacy of the proxied sites' visitors | C |
 | **Backups** (`*.pdkbak`) | wherever the operator puts them | Contain **everything** in `paduraksa.db` and `vault.db`, sealed by one passphrase ([vault-and-certificates.md, Backup and restore](vault-and-certificates.md#backup-and-restore)) | C |
 
 ---
@@ -135,15 +135,15 @@ Contents: [2 Assets](#2-assets) | [3 Boundaries and flows](#3-trust-boundaries-a
 - **CSRF** for unsafe methods on cookie requests: `Sec-Fetch-Site`, `Origin` against the request's own origin, JSON content
   type ([identity.md, Admin auth](identity.md#admin-auth)). Bearer requests are exempt. Pinned by `tests/Paduraksa.Tests.Integration/Admin/CsrfTests.cs` and
   `ApiCsrfTests.cs`.
-- **Setup.** Until an Owner exists the admin app serves only the setup endpoint, behind a 256-bit setup token in
+- **Setup.** Until an Owner exists the gate permits setup, health probes, local CA downloads, API documentation and required browser assets. Creating the Owner requires the 256-bit setup token in
   `<data>/setup-token` (0600, also logged at Warning in a boxed banner; the one decided exception to "no secret in a log",
   [PLAN section 2](../PLAN.md#2-development-rules-and-how-they-are-enforced)). Compared in constant time; refused through the proxy (`setup.viaProxy`). The state is read per request
   (`AdminSetupGateMiddleware.cs`, `SetupService.cs`). Pinned by `SetupGateTests.cs` and `SetupServiceTests.cs`.
 - **Rate limiting and lockout.** Fixed windows per client (every attempt, /64 for IPv6) and per username (failures only);
   password derivation is bounded to `ProcessorCount` slots, else 503; lockout after 5 failures for 15 minutes by default
-  (`IdentityOptions.cs`, *code*). Windows are in memory and restart with the process.
+  (`IdentityOptions.cs`, *code*). Rate-limit windows restart with the process. The user row stores failed attempts and the lockout deadline across restarts.
 - **Roles and tokens.** Permission sets (`src/Paduraksa.Application/Identity/RolePermissions.cs`, *code*): Owner has
-  everything; Admin has config, certificates, providers, users (read), audit, simulate, logs, metrics; Operator has config
+  everything; Admin has config, server settings, certificates, providers, users (read), audit, simulate, logs, metrics; Operator has config
   and certificates write, providers (read), simulate, metrics; Viewer has reads and simulate; Auditor has reads, audit and
   logs. A token's permissions are the **intersection** of its scopes and its owner's current permissions (`Narrow`), so a
   token never exceeds its owner; a token cannot manage tokens or sessions; `backup:create` is Owner-only.
@@ -336,12 +336,12 @@ permission metadata and a test checks every mapped `/api/*` endpoint declares on
 
 | Role | Can do (code: `RolePermissions.cs`) | Cannot |
 |---|---|---|
-| Viewer | read config, certificates, providers; simulate; metrics | write anything; read audit or logs; see secrets (none are ever returned) |
-| Auditor | the reads, plus audit and access logs | write anything; simulate |
-| Operator | write config and certificates; read providers; simulate; metrics | users, providers/DNS/notifications writes, backups, logs, audit |
-| Admin | all config, certificates and providers writes; read users; audit, logs | users writes, backups, other users' tokens and sessions (`users:write`, `backup:create`, `tokens:all`, `sessions:all` are Owner-only) |
+| Viewer | read config, certificates, providers; simulate; metrics | change config or server settings, read audit or access logs |
+| Auditor | the reads, plus audit and access logs | change config or server settings, simulate |
+| Operator | write config and certificates; read providers; simulate; metrics | users, server settings, provider/DNS/notification writes, backups, logs, audit |
+| Admin | config, server settings, certificate and provider writes, read users, audit, logs, simulation and metrics | users writes, backups, other users' tokens and sessions (`users:write`, `backup:create`, `tokens:all`, `sessions:all` are Owner-only) |
 
-- *Built:* no secret is ever returned by any response type (tests walk DTOs, OpenAPI, audit and logs); a user cannot raise their
+- *Built:* config and inventory reads omit stored credentials. Token creation and second-factor enrollment return new credentials to the user. Every role can manage its own tokens from a session. Only Owner and Admin can change server settings, including through import, drafts and rollback. A user cannot raise their
   own roles (`users:write` is Owner-only in practice and a last-Owner guard exists); a token never exceeds its owner.
 - *Residual (by design, but not obvious from the role names):*
   - **An Operator (`config:write`) controls routing and policy.** They can point an upstream at any internal address (including
@@ -349,8 +349,8 @@ permission metadata and a test checks every mapped `/api/*` endpoint declares on
     will call, widen trusted proxies, disable every protection on a host, and edit access-list passwords. [identity.md, Admin auth](identity.md#admin-auth) calls
     Operator "hosts/certs, no users/secrets"; in effect the Operator is a **network pivot inside the host's reach**. [identity.md, Admin auth](identity.md#admin-auth) and
     the dashboard now say so (G5). Assume Operator and Admin are fully trusted with respect to the node's network position.
-  - A Viewer or Auditor can read topology (hosts, upstream addresses, access-list usernames, client IPs for the Auditor).
-  - Per-user throttle and lockout are per process and reset on restart.
+  - A Viewer or Auditor can read topology. Every role has `metrics:read`, which includes [honeypot recordings](../guide/security.md#what-the-trap-records) with full client IPs, paths and user agents. Audit and access log reads have separate permissions.
+  - Restarting resets the in-memory throttle. Account lockouts persist in `paduraksa.db`.
   - There is **no mandatory second factor**; TOTP is optional for everyone including the Owner. The setup checklist asks for it, and Users shows
     who has none (G4).
 
@@ -366,8 +366,9 @@ permission metadata and a test checks every mapped `/api/*` endpoint declares on
 
 | Token scope | What a thief gets |
 |---|---|
-| read-only (`config:read`, `logs:read`, `metrics:read`, `certificates:read`) | Full topology and traffic metadata; access-log contents (client IPs, paths, user agents) with `logs:read`. No changes, no secrets. Each use writes the token's `LastUsedAt`, at most once a minute, so the token list can show it. |
-| `config:write` | Everything an Operator can do (4.2), including taking the site down or exposing internal services. Reversible through revisions and rollback, and visible in History and Audit. |
+| read-only (`config:read`, `logs:read`, `metrics:read`, `certificates:read`) | Full topology and traffic metadata; access-log contents (client IPs, paths, user agents) with `logs:read` and honeypot recordings with `metrics:read`. No config changes. Each use writes the token's `LastUsedAt`, at most once a minute, so the token list can show it. |
+| `config:write` | Routing and policy changes (4.2), including taking the site down or exposing internal services. Reversible through revisions and rollback, and visible in History and Audit. |
+| `server:write` with `config:write` | Change unlocked [server settings](../guide/server-settings.md), including sign-in policy, retention and MCP. Environment overrides still apply. |
 | `certificates:write` | Upload or replace certificates, order ACME certificates, issue from the local CA. Can serve a different certificate for a name; cannot read keys. |
 | `providers:write` | Replace DNS credentials, create notification channels pointing at any address (SSRF accepted, B6), change ACME accounts. |
 | `backup:create` | A passphrase-encrypted archive of everything. Useless without the passphrase, but **the thief chooses it**: they hold a copy of every secret under a passphrase they know. The API call takes the passphrase in its body. Treat this scope as equal to Owner. |
@@ -439,7 +440,7 @@ reads it and is tricked into writing a malicious script, or a malicious operator
 |---|---|---|
 | `vault.db` alone | Sealed rows. Useless without the KEK. | AES-256-GCM envelope, AAD-bound rows. |
 | `vault.db` + `master.key` in the same directory (an install without the key file) | Every secret: certificate keys, DNS tokens, TOTP seeds, password verifiers, the local CA root. | The shipped compose file uses a Docker secret, so the key is not in the volume; where it is, the overview warns the Owner and startup logs a Warning (`VaultRuntime.cs`) (G3). |
-| `paduraksa.db` | Users, PBKDF2 hashes of admin passwords, SHA-256 of session and API-token secrets (high-entropy, so not practically reversible), recovery-code hashes, TOTP references (not seeds), the config, the revision history, the audit log with client IPs, analytics. Admin password hashes are offline-crackable (PBKDF2-210000). | Mode 0600 with its WAL files (G7), inside the data directory's own mode. Backup is encrypted. |
+| `paduraksa.db` | Users, PBKDF2 hashes of admin passwords, SHA-256 of session and API-token secrets (high-entropy, so not practically reversible), recovery-code hashes, TOTP references (not seeds), the config, the revision history, the audit log with client IPs, analytics and honeypot sessions with full client addresses. Admin password hashes are offline-crackable (PBKDF2-210000). | Mode 0600 with its WAL files (G7), inside the data directory's own mode. Backup is encrypted. |
 | `last-good.json` | The whole live config (no secrets). | 0600. |
 | `logs/` | Client IPs, paths (queries with sensitive keys redacted), user agents, referers. | 0700/0600; retention 30 files, 30 days, 1 GiB by default (`PaduraksaOptions.cs`). Paths are logged as sent, so a secret in a path is in the log ([observability.md, Overview](observability.md#overview) analytics). |
 | a `*.pdkbak` file | Nothing without the passphrase: Argon2id (64 MiB, 3 passes, 4 lanes) then a chunked AES-256-GCM stream, header authenticated, truncation and reordering detected; the source master key is **not** in the archive (keys re-wrapped under a backup-only key) ([vault-and-certificates.md, Backup and restore](vault-and-certificates.md#backup-and-restore)). | The passphrase's strength (12-1024 characters, no composition rules). Pinned by `Paduraksa.Tests.Vault/Backup` (RFC 9106 vector, tamper and truncation cases). |
@@ -470,8 +471,7 @@ an environment variable. The audit log records CLI actions (not the identity of 
   (bundled), MudBlazor and Blazor (dashboard), CsCheck/SharpFuzz (test only), ArchUnitNET (test only).
 - *Residual:* CodeQL and an explicit `NuGetAudit` now exist (G9; high and critical advisories fail the build, a moderate one warns);
   there is no signed-image or provenance verification step documented
-  for operators; floating `:main` tag in `deploy/compose.yaml` (the compose comment says a `:0.1` tag replaces it once there is
-  a release). Jint runs stock in a child; a vulnerability in it is contained by the sandbox, not prevented.
+  for operators. The shipped `deploy/compose.yaml` tracks `:main`. Operators can choose `:0.1` for the stable release series or [pin a digest](../operating/upgrading.md). Jint runs in a child, and the available sandbox controls depend on the operating system.
 
 ---
 

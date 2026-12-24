@@ -38,7 +38,7 @@ The compose file publishes it on loopback only. Use an SSH tunnel, or see [Expos
 On the machine, run `paduraksa admin reset-password <user>` (it reads the password from standard input or a prompt, ends the user's sessions and clears a lockout) or `paduraksa admin disable-2fa <user>`. See [The command line](../automation/cli.md).
 
 **Sign-in answers 429, or the account is locked.**
-Five wrong passwords in a row lock the account for 15 minutes, and sign-in is limited to 20 attempts a minute per client address. Wait, or reset the password on the server machine.
+By default, five consecutive wrong passwords or second-factor codes lock the account for 15 minutes. Sign-in also allows 20 attempts per minute per client address and 10 failures per minute per username. The rate limits reset on restart, but account lockouts persist. Wait for the limits to expire or reset the password locally to clear a lockout. See [sign-in settings](settings.md).
 
 ## A host does not work
 

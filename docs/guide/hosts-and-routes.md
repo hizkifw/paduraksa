@@ -55,7 +55,7 @@ A route can forward a different path from the one the client asked for. Use it t
 - **Add a prefix:** puts a fixed path in front. With both on `/api` and `/v2`, `/api/users` reaches the API as `/v2/users`. The prefix starts with `/` and has no trailing `/`.
 - Paduraksa forwards the path as the client sent it, without decoding or re-encoding (`%2F` stays `%2F`), and leaves the query untouched.
 - A stripping route sends the removed prefix to the upstream in `X-Forwarded-Prefix` (`/grafana`), so an app that builds its own links can add it back.
-- **Redirects from the upstream** are mapped back. A `Location` of `/login` reaches the client as `/grafana/login`. A `Location` that already starts with `/grafana` is left alone, for an app that reads `X-Forwarded-Prefix`. An absolute `Location` on the upstream's own name gets the client's scheme and host, so an internal address never reaches the browser.
+- **Redirects from the upstream** are mapped back. A `Location` of `/login` reaches the client as `/grafana/login`. A `Location` that already starts with `/grafana` is left alone, for an app that reads `X-Forwarded-Prefix`. For an absolute HTTP or HTTPS redirect, Paduraksa replaces the upstream address with the client's scheme and host when the address matches the destination or the Host sent upstream, including any port. Redirects to unrelated addresses pass through unchanged.
 - **Turn the mapping off** (**Redirects from the upstream**: *As the upstream sends them*, `rewriteLocation: false`) if the upstream redirects to other routes of the same host. Otherwise oauth2-proxy's `/oauth2/sign_in` becomes `/grafana/oauth2/sign_in` and gives a 404.
 - **A path that can't be rewritten safely gets a `404`:**
     - a spelling of the prefix other than the route's own (`//grafana`, `/%67rafana`);
@@ -179,7 +179,7 @@ The settings a host can carry:
 
 ### HTTPS and HSTS
 
-- **HTTPS redirect** redirects plain-HTTP requests to HTTPS before anything else, to the public HTTPS port (443, or `Paduraksa__Listen__PublicHttpsPort` behind a port mapping).
+- **HTTPS redirect** redirects plain-HTTP requests after host policies and request limits, to the public HTTPS port (443, or `Paduraksa__Listen__PublicHttpsPort` behind a port mapping).
 - A host with no certificate (**Certificate: None**) cannot force HTTPS.
 - **HSTS** is sent only on HTTPS responses, never for an IP address or a loopback name, and never on the answer to a name no host serves.
 - `max-age` is 0 to 63 072 000 seconds (two years). 0 tells a browser to forget the host.
@@ -269,7 +269,7 @@ A **draft** collects changes made on any page (hosts, upstreams, profiles, rate 
 
 - A draft applies whole or not at all.
     - If someone changed an object an entry touches, that entry shows *Changed elsewhere*, and Apply is refused until you reload it.
-    - If the config changed in another way, you get the fresh review to confirm. The draft never applies on its own.
+    - If the draft changes, a referenced object changes (including a maintenance bypass list), or the draft changes which warnings appear, you get a fresh review to confirm. Unrelated changes can leave the review valid.
 - Undoing the revision undoes the whole draft.
 - Certificates, ACME accounts, DNS providers, users, API tokens and notification channels are not config, so they act at once. So do a YAML import, a rollback and an Undo.
 - An API token acts on its owner's draft: an assistant can propose, and you apply. See [MCP](../automation/mcp.md).

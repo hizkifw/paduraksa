@@ -8,8 +8,8 @@
 # serves H1/H2 over 443/tcp.
 services:
   paduraksa:
-    # The image CI publishes from every commit on main that passes (amd64 and arm64); a release tag such as `:0.1` once
-    # there is one. To build from a checkout instead, run compose from its deploy/ directory with these lines next to
+    # CI publishes :main after successful builds (amd64 and arm64). To follow stable 0.1 releases, use :0.1.
+    # To build from a checkout instead, run compose from its deploy/ directory with these lines next to
     # `image:` (which then names the local build) and start it with `docker compose up -d --build`:
     #   build:
     #     context: ..

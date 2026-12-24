@@ -4,13 +4,13 @@ Back up the **data directory and the master key separately**. A copy of `vault.d
 
 Do not copy the files of a running server: SQLite keeps part of the database in `-wal` files. Use `paduraksa backup`, below.
 
-`paduraksa backup` writes **one file that holds everything**:
+`paduraksa backup` stores the following in one encrypted archive.
 
 - the config database, which includes the honeypot's sessions with their client addresses;
-- the vault (certificate keys, ACME and DNS secrets, TOTP secrets);
-- the last-known-good config.
+- the vault (certificate keys, ACME, DNS and notification credentials, access-list password verifiers and TOTP secrets);
+- the last-known-good config, if present.
 
-The log files are not in it. It is encrypted under a passphrase you choose, and **nothing can recover a lost passphrase**. You can make it while the server runs, and it restores on **any** machine with that machine's own master key. The old machine's key is not in the file and is not needed.
+Keep your deployment files and environment settings separately. The archive excludes them, the master key and log files. **Nothing can recover a lost passphrase.** You can make it while the server runs, and it restores on **any** machine with that machine's own master key. The old machine's key is not in the file and is not needed.
 
 Make one:
 
@@ -19,36 +19,40 @@ Make one:
 docker exec -it paduraksa paduraksa backup --out /data/backups/paduraksa-$(date +%F).pdkbak
 ```
 
-- The passphrase needs at least 12 characters, and a few unrelated words work better.
-- It is never an argument. For a script, give it as a file (`--passphrase-file /run/secrets/backup_passphrase`, or `-` for standard input) or as `PADURAKSA_BACKUP_PASSPHRASE` (`docker exec -e PADURAKSA_BACKUP_PASSPHRASE=... paduraksa ...`).
-- The command never overwrites a file.
+- Use a long, unique passphrase of 12 to 1024 characters.
+- It is never an argument. For a script, give it as a file (`--passphrase-file /run/secrets/backup_passphrase`, or `-` for standard input) or as `PADURAKSA_BACKUP_PASSPHRASE` (export it first, then pass `docker exec -e PADURAKSA_BACKUP_PASSPHRASE` without a value).
+- The CLI never overwrites a backup file.
 
-The Owner can also download one from **Settings > Backup**, or with an API token that has the `backup:create` scope:
+The Owner can also download one from **Settings > Backup**, or with an API token that has the `backup:create` scope. This Bash example uses `jq` to encode the passphrase, including quotes and backslashes. Use an address covered by the admin certificate.
 
-```sh
-# Keep the secrets in 0600 files: a command-line argument shows in ps and in shell history
-umask 077
-printf 'Authorization: Bearer %s\n' "$TOKEN" > auth.hdr
-printf '{"passphrase":"%s"}' "$PASSPHRASE" > body.json
-
-# Download the backup
-curl -sS --cacert root.pem -H @auth.hdr -H 'Content-Type: application/json' --data @body.json \
-  https://paduraksa.lan:9443/api/v1/backup -o paduraksa.pdkbak
-
-# Remove the secrets
-shred -u auth.hdr body.json
+```bash
+(
+  set -euo pipefail
+  umask 077
+  work=$(mktemp -d ./backup.XXXXXXXX)
+  trap 'rm -rf -- "$work"' EXIT
+  read -rs -p 'Owner API token: ' token
+  printf '\n'
+  printf 'Authorization: Bearer %s\n' "$token" > "$work/auth.hdr"
+  read -rs -p 'Backup passphrase: ' passphrase
+  printf '\n'
+  printf '%s' "$passphrase" | jq -Rs '{passphrase: .}' > "$work/body.json"
+  curl -fsS --cacert root.pem -H "@$work/auth.hdr" -H 'Content-Type: application/json' \
+    --data-binary "@$work/body.json" https://localhost:9443/api/v1/backup -o "$work/archive"
+  ln "$work/archive" "paduraksa-$(date +%Y%m%d-%H%M%S).pdkbak"
+)
 ```
 
 A routine that works for a homelab:
 
 1. **Run it on a schedule.** A nightly cron job or systemd timer on the machine works. Name each file with the date.
-2. **Copy the files off the machine.** `/data/backups` is on the same disk as the data it protects. Use `docker cp`, `rsync` or your backup tool. The files are encrypted, so their destination need not be secret.
+2. **Copy the files off the machine.** `/data/backups` is on the same disk as the data it protects. Use `docker cp`, `rsync` or your backup tool. Restrict access to the copies and keep at least one outside the reach of the server.
 3. **Keep the passphrase off this machine**, in a password manager for example.
 4. **Prune** old files by date, and **try a restore** on a spare machine once, so that the first restore is not on the day you need it.
 
 ## Restore
 
-Stop the service first. A restore replaces the databases, and `paduraksa restore` refuses to run while a server uses the directory.
+Stop the service first. A restore replaces the databases, and `paduraksa restore` refuses to run while a server uses the directory. If the archive is already in the data volume, substitute its filename below. Start the service only after restore reports success.
 
 ```sh
 # Stop the server
@@ -61,32 +65,32 @@ docker compose run --rm paduraksa restore /data/backups/paduraksa-2026-11-12.pdk
 docker compose up -d
 ```
 
-On a new machine, set up the compose file first and do not start it. Then run the same `restore`, giving the passphrase as `-e PADURAKSA_BACKUP_PASSPHRASE=...` or a mounted file, or letting it prompt.
+**On a new machine**, prepare the Compose file and a new `./master.key` as in [Getting started](../guide/getting-started.md). Leave the service stopped. The new volume has no backups in it yet, so mount a copy of the archive from the host. Run from the Compose directory.
+
+```sh
+sudo install -m 400 -o 10001 -g 10001 /path/to/backup.pdkbak ./restore.pdkbak
+docker compose run --rm -v "$PWD/restore.pdkbak:/restore.pdkbak:ro" paduraksa restore /restore.pdkbak
+```
+
+Enter the archive passphrase when prompted. After a successful restore, run `docker compose up -d` and `docker compose exec paduraksa paduraksa doctor`.
 
 The restore:
 
-- checks the whole file before it changes anything: the passphrase, the contents, and that the backup is not from a newer Paduraksa than this one (if it is, upgrade first);
+- checks the passphrase, archive format, contents and database migrations before replacing the current files. Upgrade first if the format or migrations are too new;
 - moves the databases it replaces to `/data/pre-restore-<time>/`, which you can delete once you have checked the result;
 - re-wraps the vault under **this machine's** master key;
-- generates `/data/master.key` if the machine has no key at all, as a first start does, so a copy kept apart from the data is the only other copy;
-- if it fails after it began, puts everything back and says so.
+- generates `/data/master.key` only if neither master key variable is configured and the file is absent. The shipped Compose file requires its external secret;
+- attempts to undo changes on failure and reports any file it could not put back.
 
-Then sign in as before. The users, their sessions and API tokens come from the backup.
+Then sign in as before. Review users, sessions and API tokens. Revocations made after the backup may need to be repeated.
 
 ### If the process dies in the middle of a restore
 
 A kill or a power cut stops the rollback that would undo a failed restore. The restore first moves the current `paduraksa.db`, `vault.db`, their `-wal` and `-shm` files and `last-good.json` to `/data/pre-restore-<time>/`. Then it puts the restored `vault.db`, `paduraksa.db` and `last-good.json` in `/data`.
 
-After a crash:
+A crash can interrupt either the move or the install. Some original files may still be in `/data` and others in `pre-restore-<time>/`. The master key stays in place. The staging directory `/data/run/restore-<random>/` can contain sensitive unpacked files.
 
-- `pre-restore-<time>/` holds your previous files.
-- `/data` holds none, some or all of the restored ones.
-- `/data/run/restore-<random>/` holds the unpacked copy, which is not encrypted. Delete it.
-- `master.key` is never moved.
+Keep the service stopped. Preserve both the current files and the entire pre-restore directory before recovery. Do not delete database files or their WAL files to make space. Once you have identified the interrupted restore, remove its leftover staging directory.
 
-With the service stopped, either:
-
-- **finish it:** run the same `restore` again. It moves whatever is in `/data` aside into a new `pre-restore-<time>/` and installs the restored files. Your original files stay in the first `pre-restore-<time>/`; or
-- **go back:** delete `paduraksa.db`, `vault.db`, their `-wal` and `-shm` files and `last-good.json` from `/data`. Move every file in the older `pre-restore-<time>/` back into `/data` under its own name, then start the service.
-
-If `/data` holds a `paduraksa.db` that is not the one you expect, check `pre-restore-<time>/` first. A restore never deletes what it moves.
+- **To finish restoring**, rerun the same restore command with the intact archive. It moves remaining databases aside again. Retain all pre-restore directories until you verify the result.
+- **To return to the previous state**, use a verified pre-restore backup. If you only have the interrupted move, first establish which original files moved and which stayed in place. Recover each database together with its matching WAL and shared-memory files. Keep restored files separate from originals. If you cannot establish a complete set, leave the service stopped.

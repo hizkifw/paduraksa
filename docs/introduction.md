@@ -7,10 +7,11 @@ A self-hosted reverse proxy for homelabs, built on .NET with the Kestrel web ser
 ## What it does
 
 - **Proxying:** HTTP/1.1, HTTP/2 and HTTP/3, a certificate per name (SNI), HTTPS redirects, WebSockets, HSTS. Real client addresses from behind Cloudflare, a trusted proxy or the PROXY protocol.
+- **[Post-quantum key exchange](guide/tls.md#key-exchange)** in the Docker image combines ML-KEM with X25519 or P-384 for compatible TLS 1.3 clients over TCP. HTTP/3 uses classical key exchange. You can keep your existing certificates.
 - **Certificates:** ACME issuance and renewal (HTTP-01, DNS-01 with Cloudflare or deSEC), uploaded and self-signed certificates, and a built-in local CA for LAN names.
 - **Safe changes:** review every change as a diff before it goes live, collect changes in a draft, roll back any revision, and see who did what in a tamper-evident audit log.
 - **Access control and WAF:** access lists with addresses, countries and basic-auth users, rule sets, rate limits, request limits, a proof-of-work browser check, a managed `robots.txt`, and forward-auth to authentik, Authelia or oauth2-proxy.
-- **Insight:** access and error logs, a live tail, metrics (Prometheus too), traffic analytics, a request simulator and notifications.
+- **Insight:** access and error logs, a live tail, metrics (Prometheus too), traffic analytics, an optional [honeypot](guide/security.md#honeypot), a request simulator and notifications.
 - **Automation:** a REST API with an OpenAPI description, YAML import and export, a command line, and an MCP endpoint for AI assistants.
 - **Secrets stay encrypted** in a vault: certificate keys, DNS credentials, TOTP secrets and access-list passwords.
 

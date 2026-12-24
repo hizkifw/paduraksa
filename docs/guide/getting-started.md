@@ -2,7 +2,7 @@
 
 This page takes you from nothing to one service behind Paduraksa with HTTPS. It needs Docker 20.10 or later with Compose v2.
 
-Paduraksa v0.1 is a single node: one process, one data directory and three listeners.
+Paduraksa runs on a single node with one process, one data directory and three listeners.
 
 | Port | Used for |
 |---|---|
@@ -29,9 +29,12 @@ docker compose up -d
 ```
 
 - The compose file runs `ghcr.io/hizkifw/paduraksa:main`, which CI publishes from every commit on `main` that passes, for amd64 and arm64.
+- To follow a stable release series or pin an exact version, [choose the image tag](../operating/upgrading.md) before starting the container.
 - `master.key` opens the vault, which holds every certificate key, DNS credential and TOTP secret. Compose refuses to start without the file.
 - **Keep a copy of `master.key` somewhere other than this machine.** Nothing else opens the vault. See [The master key](../operating/master-key.md).
 - The ports are mapped one to one. Do not remap them: `Alt-Svc` and the HTTP to HTTPS redirect advertise 443.
+
+On port 443, compatible HTTP/1.1 and HTTP/2 clients can negotiate [hybrid post-quantum key exchange](tls.md#key-exchange) with TLS 1.3. The Docker image currently uses classical key exchange for HTTP/3 over UDP.
 
 [Running with Docker](../operating/docker.md) covers building the image yourself, bind-mounted data and the container hardening.
 

@@ -12,7 +12,7 @@ hide:
 
 <div markdown>
 ### [HTTP/1.1, HTTP/2 and HTTP/3](guide/connections-and-limits.md)
-A certificate per name, WebSockets and HSTS, and the real client address from behind Cloudflare, a trusted proxy or the PROXY protocol.
+The Docker image offers [hybrid post-quantum key exchange](guide/tls.md#key-exchange) with TLS 1.3 over TCP. HTTP/3 uses classical key exchange.
 </div>
 
 <div markdown>
@@ -22,7 +22,7 @@ ACME issuance and renewal (HTTP-01, DNS-01 with Cloudflare or deSEC), and a buil
 
 <div markdown>
 ### [Access control](guide/security.md)
-Access lists, rule sets, rate limits, a proof-of-work browser check, and forward-auth to authentik, Authelia or oauth2-proxy.
+Access lists, rule sets, rate limits, a browser check, forward-auth and an optional [honeypot](guide/security.md#honeypot).
 </div>
 
 <div markdown>

@@ -9,10 +9,11 @@ A self-hosted reverse proxy for homelabs, built on .NET with the Kestrel web ser
 ## What it does
 
 - HTTP/1.1, HTTP/2 and HTTP/3, with a certificate per name.
+- [Hybrid post-quantum key exchange](docs/guide/tls.md#key-exchange) in the Docker image for TLS 1.3 over TCP (HTTP/1.1 and HTTP/2). Compatible clients can negotiate `X25519MLKEM768` or `SecP384r1MLKEM1024`. HTTP/3 uses classical key exchange by default. An [experimental image](deploy/hybrid-h3/README.md) enables both hybrids over HTTP/3.
 - Certificates from ACME (HTTP-01, DNS-01) or a built-in local CA.
 - Access lists, rule sets, rate limits, a proof-of-work browser check, and forward-auth to authentik, Authelia or oauth2-proxy.
 - A review before every change, drafts and rollback.
-- Logs, metrics, analytics and notifications.
+- Logs, metrics, analytics, notifications and an optional [honeypot](docs/guide/security.md#honeypot) for observing crawlers.
 - A REST API, YAML import and export, a CLI and an MCP endpoint for AI assistants.
 
 ## Quick start
@@ -35,6 +36,8 @@ docker compose up -d
 docker logs paduraksa 2>&1 | grep -A8 "Paduraksa first-run setup"
 ```
 
+The example tracks `:main`. For a repeatable deployment, [pin a released image](docs/operating/upgrading.md) before starting Compose.
+
 **`master.key` is the only key to the vault.** A backup does not contain it.
 
 Then open `https://localhost:9443/` on the server, or through `ssh -L 9443:127.0.0.1:9443 you@server`, and create the Owner with the setup token. The compose file maps ports **80/tcp, 443/tcp and 443/udp** one to one. 443/udp is HTTP/3.
@@ -53,6 +56,8 @@ The documentation is at [www.paduraksa.org](https://www.paduraksa.org/). Its sou
 - [Performance](bench/RESULTS.md) against nginx, Caddy, HAProxy, Traefik, Envoy and a bare YARP reference.
 
 The PROXY protocol parser is also published on its own, for other .NET projects: [`Paduraksa.ProxyProtocol`](src/Paduraksa.ProxyProtocol/README.md) and [`Paduraksa.ProxyProtocol.AspNetCore`](src/Paduraksa.ProxyProtocol.AspNetCore/README.md).
+
+The typed IDs and EF Core integration are also available as [standalone NuGet packages](docs/packages.md).
 
 ## Development
 

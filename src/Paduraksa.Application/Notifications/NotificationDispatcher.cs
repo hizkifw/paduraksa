@@ -34,7 +34,7 @@ internal interface IDeliveryWake
 /// <b>At least once.</b> A crash between a send and the row update sends again at the next start, so a delivery can arrive twice; a webhook carries the event
 /// ID (the digest's, for a digest) to drop the second. <b>Retry</b> is stored in the row (attempts, next attempt) and is read off <see cref="NotificationOptions.RetryDelays"/>:
 /// a transient failure waits, a permanent one is final at once. While a channel has a retry waiting, its newer deliveries wait behind it (order is kept) and
-/// are digested with it when it comes due. <b>Storms:</b> a worker woken by new deliveries waits <see cref="NotificationOptions.CoalesceWindow"/> and then takes everything
+/// keep their own retry budget. Only fresh deliveries can form a new digest. <b>Storms:</b> a worker woken by new deliveries waits <see cref="NotificationOptions.CoalesceWindow"/> and then takes everything
 /// due: events of one digestible kind (health, expiry, ACME) go out as one digest when there are several.
 /// </para>
 /// </remarks>

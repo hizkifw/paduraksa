@@ -5,8 +5,10 @@ Use this instead of Docker. The service is the same binary, run by systemd with 
 1. Publish a self-contained build, so the machine needs no .NET runtime:
 
    ```sh
-   # Build into /opt/paduraksa
-   dotnet publish src/Paduraksa.Server/Paduraksa.Server.csproj -c Release -r linux-x64 --self-contained true -o /opt/paduraksa
+   # Publish as your own user, then install as root
+   dotnet publish src/Paduraksa.Server/Paduraksa.Server.csproj -c Release -r linux-x64 --self-contained true -o ./artifacts/linux-x64
+   sudo install -d -m 0755 /opt/paduraksa
+   sudo cp -R ./artifacts/linux-x64/. /opt/paduraksa/
    ```
 
    **Install libmsquic** from Microsoft's feed for your Ubuntu release. The commands below are for 24.04 (`noble`). On 26.04, use `https://packages.microsoft.com/keys/microsoft-2025.asc` (fingerprint `AA86F75E427A19DD33346403EE4D7792F748182B`) and `https://packages.microsoft.com/ubuntu/26.04/prod resolute main`, as the image does. Without it HTTP/3 is off, and the startup log says `HTTP/3 is off: libmsquic isn't available...`.
@@ -35,10 +37,11 @@ Use this instead of Docker. The service is the same binary, run by systemd with 
    ```
 
 3. Install [`deploy/paduraksa.service`](../../deploy/paduraksa.service) as `/etc/systemd/system/paduraksa.service` and
-   start it:
+   start it. Unlike the Compose deployment, the unit has no loopback port mapping. The admin listener binds to all IPv4 interfaces by default. Restrict port 9443 to your management network before starting, or set `Environment=Paduraksa__Listen__AdminBind=127.0.0.1` in the unit's `[Service]` section and use an [SSH tunnel](admin-access.md).
 
    ```sh
-   # Load the unit, then start it now and at boot
+   # Install the unit from the checkout, then start it now and at boot
+   sudo install -m 0644 deploy/paduraksa.service /etc/systemd/system/paduraksa.service
    sudo systemctl daemon-reload
    sudo systemctl enable --now paduraksa
 

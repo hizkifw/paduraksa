@@ -14,7 +14,7 @@ A script authenticates with an **API token**: `Authorization: Bearer pdk_...`. C
 
 - A token has a name, an optional expiry and **scopes**: permission names such as `config:read`. The drawer offers *Read-only*, *All you can* and *None* as starting points.
 - A token never exceeds its owner. Its effective permissions are the intersection of its scopes and the owner's **current** permissions, checked on every use, so demoting the owner shrinks the token too.
-- The secret is shown once, and Paduraksa stores only a hash. A revoked or expired token stops working at once.
+- The secret is shown once, and Paduraksa stores only a hash. A disabled, revoked or expired token stops working at once. You can re-enable a disabled token. Revocation is permanent.
 - A token records when it was last used, so the token list can show it. Nothing else changes on a read.
 - **A token cannot manage tokens or sessions.** Every `tokens` and `sessions` endpoint answers a token with `403`, so a leaked token cannot extend its own life.
 - A token's `pdk_` prefix and checksum let secret scanners find a leaked token.
@@ -22,6 +22,7 @@ A script authenticates with an **API token**: `Authorization: Bearer pdk_...`. C
 | Scope | Allows |
 |---|---|
 | `config:read`, `config:write` | Read or change hosts, routes, upstreams, profiles, rate limits, access lists, rules, sign-in providers, settings, drafts, revisions, import and rollback |
+| `server:write` | Change [server settings](../guide/server-settings.md) together with `config:write`, including through an import, rollback or draft |
 | `certificates:read`, `certificates:write` | The certificate inventory; add, issue, renew and delete certificates |
 | `providers:read`, `providers:write` | ACME accounts, DNS providers and notification channels (never their secrets) |
 | `users:read`, `users:write` | List users and roles; create, change and delete users |
@@ -34,13 +35,13 @@ A script authenticates with an **API token**: `Authorization: Bearer pdk_...`. C
 | `metrics:read` | Counters, analytics, the honeypot's sessions and the Prometheus endpoint. Every role holds it |
 | `backup:create` | A full backup. The Owner only |
 
-Roles are sets of these scopes:
+Every role can read config, certificates, providers and metrics, and manage its own tokens from a browser session. The additional permissions depend on the role.
 
 - **Owner** holds everything. Only the Owner holds `users:write`, `vault:manage`, `tokens:all`, `sessions:all` and `backup:create`.
-- **Admin** holds config, certificates, providers, audit, simulate and the user list.
-- **Operator** holds config, certificates, provider reads and simulate.
-- **Viewer** reads and simulates.
-- **Auditor** reads and holds audit.
+- **Admin** can change config, server settings, certificates and providers, read users, audit and logs, and run simulations.
+- **Operator** can change config and certificates and run simulations.
+- **Viewer** can run simulations.
+- **Auditor** can read audit and logs.
 
 A browser session (the dashboard's cookie) also works, and every unsafe request must then send an `Origin` header. A token needs none.
 
@@ -65,9 +66,9 @@ Before you trust a root fetched with `-k`, check its fingerprint against `GET /a
 - **Statuses.** A create is a `POST` to the collection and returns `201`. A change is a `PUT` (replace) or `PATCH` and returns `200`. A delete returns `204`.
 - **Errors** are RFC 9457 problem details (`application/problem+json`) with a `traceId` and a stable dotted `code` such as `host.name.duplicate`. A validation failure is `422` with an `errors` list of `{ path, code, message }`.
 
-### IDs are chosen by the client
+### IDs for config objects
 
-A create needs an `id`: the type's prefix, an underscore, then 22 base-62 characters (`^host_[0-9A-Za-z]{22}$`). Use a time-ordered ID, such as a UUIDv7 written in base 62 (the digits `0-9A-Za-z`, in that order). This script makes one:
+When creating a config object such as a host or upstream, supply an `id`: the type's prefix, an underscore, then 22 base-62 characters (`^host_[0-9A-Za-z]{22}$`). Use a time-ordered ID, such as a UUIDv7 written in base 62 (the digits `0-9A-Za-z`, in that order). This script makes one:
 
 ```python
 import os, sys, time
@@ -109,14 +110,18 @@ Config objects (hosts, routes, upstreams, profiles, rate limits, access lists, r
     - A stale tag gives `412`, and the problem's `conflict` shows the current state.
     - A malformed tag, a list or `*` gives `400`.
 - A route belongs to its host: changing or deleting a route takes the host's version in `If-Match`.
-- `POST /revisions/{id}/rollback` and `POST /config/import` take the latest revision's ID the same way.
+- `POST /revisions/{id}/rollback` requires the latest revision's ID, the `ETag` from `GET /config`. For `POST /config/import`, that header is optional. Supply it to pin the import to the revision you reviewed.
 - `?dryRun=true` runs the whole command and returns the plan (`status: "dryRun"`, the warnings and the changes) without committing.
 - `?message=` is the revision's note, up to 1000 characters.
 - `?force=true` overrides the lock-out guard for the admin host.
-- If a change was stored but could not go live, the answer is `500` with `code: config.publishFailed`, the stored `revision` and the new `ETag`.
+- If a change was stored but could not go live, the answer is `500` with `code: config.publishFailed`, the stored `revision` and, for a versioned object, the new `ETag`. The previous config continues to serve until a successful publish or restart.
 - Certificates, ACME accounts, DNS providers, notification channels, users and tokens carry no version, so a change overwrites and the last write wins.
 
-A change answers with its result: `status` (`committed` or `dryRun`), the `revision`, the `publish` outcome, the new `version`, `warnings` and `changes`.
+A successful config update returns `status`, `warnings` and `changes`.
+
+- `unchanged` means the config already matches, including on a dry run. No revision is created.
+- `dryRun` describes a proposed change.
+- `committed` includes the stored `revision`, the `publish` outcome and the new `version` where applicable. Check `publish.status` to distinguish `published` (live) from `pending` (still waiting). Check the audit log for a later publish failure.
 
 ### Example: a service behind a host
 
@@ -161,7 +166,14 @@ JSON bodies are limited to 64 KiB by default (`Paduraksa__Admin__MaxRequestBodyB
 
 ### Drafts
 
-`/api/v1/drafts` is the draft the dashboard shows. A token acts on its owner's draft: add entries with `POST /drafts/{id}/entries`, review with `POST /drafts/{id}/review` and apply with `POST /drafts/{id}/apply`, sending the review's token in `If-Match`. If the config changed since the review, apply is refused with `412` and `draft.changedSinceReview`, and the fresh review comes back. See [Hosts and routes](../guide/hosts-and-routes.md#drafts).
+API tokens share their owner's [dashboard draft](../guide/hosts-and-routes.md#drafts). Even reading a draft requires `config:write`.
+
+1. Find the open draft with `GET /drafts`. If there is none, open one with `POST /drafts`.
+2. Add entries with `POST /drafts/{id}/entries`. Inspect the resulting config with `GET /drafts/{id}/config`.
+3. Review with `POST /drafts/{id}/review`. Check the entries, changes and warnings together.
+4. Send the review response's quoted `ETag` in `If-Match` on `POST /drafts/{id}/apply`. The draft's numeric version alone is insufficient.
+
+A blocked entry prevents the whole apply (`409`). A stale review gives `412 draft.changedSinceReview` with a fresh review to confirm. Unrelated edits can leave the review valid. An expired draft returns `410` until cleanup removes it.
 
 ## Streams and files
 

@@ -8,7 +8,7 @@ A destination is an address like `http://jellyfin:8096` or `https://nas.lan:8443
 
 - It is an `http://` or `https://` URL, with a port if it is not the scheme's default, and optionally a base path.
 - It has no query, fragment or credentials.
-- At least one destination must be enabled. A disabled destination stays in the config and gets no traffic.
+- An upstream needs at least one destination. If an enabled host routes to it, at least one destination must be enabled. A disabled destination stays in the config and gets no traffic.
 - **Check that it answers**, in the form, opens a TCP connection to the destination's host and port, waits up to 3 seconds, and closes it. It sends nothing.
 - Paduraksa looks names up again every 60 seconds, so a restarted container with a new address is picked up quickly. It marks a destination that fails to connect as unhealthy and looks it up again on the retry.
 
@@ -54,7 +54,7 @@ A ping or heartbeat from either side counts as data, and so do the arriving resp
 
 ## HTTPS upstreams
 
-Paduraksa verifies an `https://` destination the way a browser would: a chain to the system's trusted roots, issued for the name the client asked for.
+Paduraksa verifies an `https://` destination the way a browser would: a chain to the system's trusted roots, issued for the name sent to the upstream. The [Host header mode](#host-header-modes) determines that name.
 
 Homelab gear with a self-signed certificate (a NAS, a router, Proxmox) fails that check. The error log shows `The remote certificate is invalid ... RemoteCertificateNameMismatch, RemoteCertificateChainErrors`, and the client gets a 502.
 

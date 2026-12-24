@@ -10,7 +10,7 @@ Settings, Server holds the server's own settings:
 
 They are part of the config, so a change goes through the review drawer like any other. It creates a revision in History and an audit event, and a rollback undoes it. The API is `GET` and `PUT /api/v1/server-settings`.
 
-Changing them needs the Owner or Admin role (the `server:write` permission). Every role that can read the config can see them.
+Only an Owner or Admin can change them. An API token needs both `config:write` and `server:write`. Every role that can read the config can see them.
 
 Each setting has its own address: its key in kebab-case after `#`. `/settings/server#mcp-enabled` opens the page at *Serve /mcp* and highlights it. Notes and runbooks can link this way too.
 

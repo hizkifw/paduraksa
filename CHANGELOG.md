@@ -1,6 +1,6 @@
 # Changelog
 
-What changed in the design and the code, newest first. Until the first release, every entry is a revision of the design document (`docs/PLAN.md`), named **Plan r*N*** so it can't be mistaken for a release, and kept as it was written with only the formatting tidied. Releases are named by version (`v0.1.0`).
+What changed in the design and the code, newest first. Before the first release, each entry was a revision of the design document (`docs/PLAN.md`), named **Plan r*N*** so it can't be mistaken for a release, and kept as it was written with only the formatting tidied. Releases are named by version (`v0.1.0`).
 
 Section numbers written as `(§7.4)` in the entries below refer to the numbering of the design document before it was split into `docs/PLAN.md` and `docs/design/`. This is where those sections live now:
 
@@ -24,11 +24,21 @@ Section numbers written as `(§7.4)` in the entries below refer to the numbering
 
 ## Unreleased
 
+### Upgrade notes
+
+- Back up before upgrading. The first start adds two tables for honeypot recording. To roll back, restore your pre-upgrade backup with the previous image.
+- Sticky sessions get a new cookie per upstream. The first request to each pool may land on a different destination. Check the primary URL of pools using First alphabetical.
+- The Docker image offers hybrid post-quantum key exchange over TCP. HTTP/3 still uses classical key exchange. No certificate replacement is required.
+
+### Fixes
+
 - Updated YamlDotNet to 18.1.2 for GHSA-r5w3-c3gf-w53h.
 - Fixed failover ordering by upstream URL, per-pool sticky cookies, absolute redirects on prefix-stripping routes and stale health after disabling checks. Existing sticky sessions get a new cookie on their first request to each pool.
 - Kept notification digests together across retries and preserved each new delivery's retry budget. Delayed ACME registration now respects certificate deletion.
 - Fixed stale draft reviews, validation of duplicate destinations and cancellation during cleanup after a config commit.
 - Weekly and monthly analytics include the first UTC hour after detailed data expires.
+
+### Features and other changes
 
 - **Honeypot:** a per-host trap for crawlers that ignore robots.txt or probe for weak spots. It only observes; nothing it records refuses or slows a client. See `docs/design/waf.md` "Honeypot".
   - **Ways in:** a managed robots.txt adds `Disallow: <prefix>` to every group, and a rule set's new `honeypot` action answers a matching request with a landing page that leads into the trap. On a host without a trap the action is a 403.

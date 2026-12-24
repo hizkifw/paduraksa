@@ -1,6 +1,6 @@
 # MCP (AI assistants)
 
-Paduraksa has an MCP endpoint, so an AI assistant can read the API description and call the API by writing code. The assistant acts as the API token it connects with and can do exactly what that token can do over the REST API.
+Paduraksa has an MCP endpoint, so an AI assistant can read the API description and call the API by writing code. The assistant acts as the API token it connects with and can call a subset of the REST API within that token's scopes.
 
 **MCP is off by default.** The tools run an assistant's JavaScript, so turning it on is your choice. While it is off, `/mcp` answers 404 before any authentication.
 
@@ -49,23 +49,23 @@ The process also closes its own file system and network access, so a script that
 
 With a writing token:
 
-- A change is still two steps: a dry run, then a second request with `confirm: true`.
+- A write needs `confirm: true`. Without it, the tool returns a dry-run plan when supported, or `428` without sending the write. Simulation, draft review and error-page preview are read-only and need no confirmation.
 - It shows as `mcp` in History and Audit, with the token as the actor.
-- Backups, API tokens, users, sessions, anything that carries a secret (DNS provider credentials, ACME keys, notification secrets, certificate uploads) and the live tail stream are refused regardless of the token's scopes. `GET /api/v1/logs/recent` reads recent requests instead of the stream.
+- MCP refuses backups, account and session management, token management, DNS credential submission, ACME account creation, notification channel creation and replacement, certificate uploads, the Prometheus scrape and the live tail stream. Use `GET /api/v1/metrics/overview` for metrics. `GET /api/v1/logs/recent` reads recent requests instead of the stream.
 - Text the assistant reads from your traffic, such as user agents and paths, is data to it, and the tool descriptions say so.
 
 **Changes go to a draft by default.** The tool descriptions tell the assistant to put config changes in your [draft](../guide/hosts-and-routes.md#drafts) unless you asked for a direct apply. You then see the change in the draft bar, review it and apply it yourself. A token acts on its owner's draft, so a model's change gets the same review as a person's.
 
-This is guidance to the model, not a restriction. The token's scopes and the two-step rule are what limit an assistant.
+The assistant supplies `confirm` itself. The server does not require a previous dry run or a separate human approval. Use a read-only token if you want to prevent writes.
 
-**It checks its draft before it reports.** After adding entries, the assistant reviews the draft and simulates requests against it (`POST /api/v1/simulate` with `{kind: "draft", draft: "<id>"}`):
+**How to check a draft.** The tools instruct the assistant to review the draft after adding entries and simulate requests against it (`POST /api/v1/simulate` with `{kind: "draft", draft: "<id>"}`):
 
 - requests the change is meant to affect;
 - where it matters, one it must not break, such as the host's normal path still forwarding.
 
-If a simulation shows the change is not what you asked for, the assistant fixes the draft first, then reports what it drafted and what it checked, one line per simulated outcome. When you ask for a direct apply, it simulates first too.
+Check the reported simulation results and the dashboard review before applying. The server does not enforce these checks.
 
-Simulating changes nothing. It needs a token with `simulate` and a scope that can write config (the draft is the owner's).
+Simulating the live config requires `simulate`. Simulating the owner's open draft also requires `config:write`. Other targets, including stored revisions, also require `config:read` alongside `simulate`.
 
 ## Connect a client
 
