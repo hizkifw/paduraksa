@@ -24,6 +24,12 @@ Section numbers written as `(§7.4)` in the entries below refer to the numbering
 
 ## Unreleased
 
+- Updated YamlDotNet to 18.1.2 for GHSA-r5w3-c3gf-w53h.
+- Fixed failover ordering by upstream URL, per-pool sticky cookies, absolute redirects on prefix-stripping routes and stale health after disabling checks. Existing sticky sessions get a new cookie on their first request to each pool.
+- Kept notification digests together across retries and preserved each new delivery's retry budget. Delayed ACME registration now respects certificate deletion.
+- Fixed stale draft reviews, validation of duplicate destinations and cancellation during cleanup after a config commit.
+- Weekly and monthly analytics include the first UTC hour after detailed data expires.
+
 - **Honeypot:** a per-host trap for crawlers that ignore robots.txt or probe for weak spots. It only observes; nothing it records refuses or slows a client. See `docs/design/waf.md` "Honeypot".
   - **Ways in:** a managed robots.txt adds `Disallow: <prefix>` to every group, and a rule set's new `honeypot` action answers a matching request with a landing page that leads into the trap. On a host without a trap the action is a 403.
   - **The site:** a blog with no end, derived from a per-host key and the URL, so it keeps no state. Posts, categories, tags, authors, pagination, a sitemap, a feed and SVG images, in English-like gibberish. Every link carries its kind in its token (normal, nofollow, ugc, sponsored, hidden, in a comment, script-only, beacon, sitemap- or feed-only, on a noindex page, image), so a request shows which link a crawler followed. A share of pages sits behind a proof-of-work challenge of the trap's own. Each visitor gets a canary phrase in the text.

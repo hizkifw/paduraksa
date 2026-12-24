@@ -43,6 +43,7 @@ public sealed class ProjectReferenceTests
     public void EveryLayerHasAProject()
     {
         var projects = Directory.GetDirectories(Path.Combine(Repository.Root, "src"))
+            .Where(dir => Directory.EnumerateFiles(dir, "*.csproj").Any())
             .Select(Path.GetFileName)
             .Order(StringComparer.Ordinal)
             .ToList();
