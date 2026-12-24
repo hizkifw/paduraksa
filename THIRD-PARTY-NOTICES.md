@@ -190,7 +190,7 @@ scripts/generate-third-party-notices.py from the server's publish output; the da
 - © Microsoft Corporation. All rights reserved.
 - https://dot.net/
 
-## YamlDotNet 18.1.0
+## YamlDotNet 18.1.2
 
 - License: MIT
 - Copyright (c) Antoine Aubry and contributors
