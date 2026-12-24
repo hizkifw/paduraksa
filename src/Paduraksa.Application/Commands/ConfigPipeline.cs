@@ -144,14 +144,6 @@ internal sealed partial class ConfigPipeline
                     .ConfigureAwait(false);
             }
 
-            if (changes.Count == 0)
-            {
-                // A draft that changes nothing is simulated as the head this attempt planned on, not one a later commit made.
-                return simulation
-                    ? await UnchangedCandidateAsync(context, current, latest, cancellationToken).ConfigureAwait(false)
-                    : new Execution(new ConfigCommandResult(ConfigCommandStatus.Unchanged));
-            }
-
             var next = (latest?.Info.Seq ?? 0) + 1;
             long? version = plan.Own is null ? null : next;
             var stamped = ConfigVersions.Stamp(plan.Arranged!, current, changes, next);
@@ -161,6 +153,15 @@ internal sealed partial class ConfigPipeline
             {
                 var invalid = Invalid(plan, stamped, candidate, errors, changes);
                 return await RejectAsync(command, origin, audited, invalid, AuditOutcome.Invalid).ConfigureAwait(false);
+            }
+
+            // A diff matches by ID and can hide duplicate entries. Validate before accepting a no-op.
+            if (changes.Count == 0)
+            {
+                // A draft that changes nothing is simulated as the head this attempt planned on, not one a later commit made.
+                return simulation
+                    ? await UnchangedCandidateAsync(context, current, latest, cancellationToken).ConfigureAwait(false)
+                    : new Execution(new ConfigCommandResult(ConfigCommandStatus.Unchanged));
             }
 
             var revisionId = command.DryRun ? ConfigRevisionId.Empty : _revisions.NextId();
@@ -234,7 +235,7 @@ internal sealed partial class ConfigPipeline
             }
 
             _passwords.Keep(passwordChanges);
-            await AccessListPasswords.DeleteUnreferencedAsync(_passwords, current, candidate, _logger, cancellationToken).ConfigureAwait(false);
+            await AccessListPasswords.DeleteUnreferencedAsync(_passwords, current, candidate, _logger, CancellationToken.None).ConfigureAwait(false);
             return execution;
         }, cancellationToken).ConfigureAwait(false);
     }

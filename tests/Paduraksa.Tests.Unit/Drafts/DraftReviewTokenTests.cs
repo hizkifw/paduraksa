@@ -71,4 +71,14 @@ public sealed class DraftReviewTokenTests
         Assert.NotEqual(token, Token(replayed, warnings: [], live: []));
         Assert.NotEqual(token, Token(replayed, warnings: [mine, mine with { Message = "mine.example.com: expired" }], live: []));
     }
+
+    [Fact]
+    public void ChangingTheMaintenanceBypassListInvalidatesTheReview()
+    {
+        AccessListConfig list = new(AccessListId.New(), "first", Version: 1);
+        var host = Mine with { Settings = new HostSettings { Maintenance = new MaintenanceSettings { Enabled = true, BypassAccessListId = list.Id } } };
+        var before = Head() with { AccessLists = [list] };
+        var after = Head() with { AccessLists = [list with { Name = "second", Version = 2 }] };
+        Assert.NotEqual(Token(Replayed(before, host)), Token(Replayed(after, host)));
+    }
 }

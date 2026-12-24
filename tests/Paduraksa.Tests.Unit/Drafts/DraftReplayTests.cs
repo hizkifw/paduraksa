@@ -83,6 +83,19 @@ public sealed class DraftReplayTests
     }
 
     [Fact]
+    public void ABlockedMaintenanceListAlsoBlocksTheHostThatUsesIt()
+    {
+        AccessListConfig list = new(AccessListId.New(), "live", Version: 3);
+        var head = Head() with { AccessLists = [list] };
+        var host = head.Hosts[0] with { Settings = new HostSettings { Maintenance = new MaintenanceSettings { Enabled = true, BypassAccessListId = list.Id } } };
+        var stale = list with { Name = "edited", Version = 2 };
+
+        var replayed = DraftReplay.Replay(head, HeadRevision, [Entry(1, new UpsertHostCommand(host)), Entry(2, new UpsertAccessListCommand(stale))]);
+
+        Assert.Equal([1, 2], replayed.Blocked.Select(e => e.Number));
+    }
+
+    [Fact]
     public void ADeleteIsCheckedAgainstTheVersionItWasMadeAgainst()
     {
         var head = Head();

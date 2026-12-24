@@ -47,6 +47,7 @@ internal static class DraftReferences
 
         Add(settings.RateLimit?.PolicyId, DraftTargets.RateLimit, targets);
         Add(settings.AccessList?.AccessListId, DraftTargets.AccessList, targets);
+        Add(settings.Maintenance?.BypassAccessListId, DraftTargets.AccessList, targets);
         Add(settings.RuleSet?.RuleSetId, DraftTargets.RuleSet, targets);
         Add(settings.AuthProvider?.AuthProviderId, DraftTargets.AuthProvider, targets);
     }

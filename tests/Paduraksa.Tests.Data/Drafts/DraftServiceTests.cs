@@ -138,6 +138,23 @@ public sealed class DraftServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task CancellationWhenApplyAnnouncesTheCommitStillReturnsTheCommittedResult()
+    {
+        var draft = (await _h.OpenAsync()).Draft!;
+        await _h.AddAsync(draft.Id, new UpsertUpstreamCommand(Upstream(UpstreamId.New(), "app")));
+        var token = await _h.TokenAsync(draft.Id);
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        _h.Drafts.Changed += _ => cancel.Cancel();
+
+        var applied = await _h.Drafts.ApplyAsync(_h.Alice, draft.Id, token, cancellationToken: cancel.Token);
+
+        Assert.True(cancel.IsCancellationRequested);
+        Assert.Equal(DraftStatus.Succeeded, applied.Status);
+        Assert.Equal(ConfigCommandStatus.Committed, applied.Command!.Status);
+        Assert.Null(applied.Draft);
+    }
+
+    [Fact]
     public async Task ApplyCommitsOneRevisionAuditedOnceWithEveryEntryAndTheDraftIsGone()
     {
         var upstream = Upstream(UpstreamId.New(), "app");

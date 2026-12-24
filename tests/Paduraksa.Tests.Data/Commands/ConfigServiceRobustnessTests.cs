@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Microsoft.Data.Sqlite;
 using Paduraksa.Application.Commands;
+using Paduraksa.Application.Config;
 using Paduraksa.Application.Identity;
 using Paduraksa.Contracts.Commands;
 using Paduraksa.Core.Model;
@@ -87,5 +88,25 @@ public sealed class ConfigServiceRobustnessTests
             await cancel.CancelAsync();
             return false;
         }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ADuplicateDestinationCannotTurnAnInvalidEditIntoANoOp(bool dryRun)
+    {
+        await using var h = await ConfigServiceHarness.CreateAsync();
+        var upstream = Upstream(UpstreamId.New(), "app");
+        var created = await h.RunAsync(new UpsertUpstreamCommand(upstream));
+        Assert.Equal(ConfigCommandStatus.Committed, created.Status);
+        var first = upstream.Destinations.Single();
+        var result = await h.RunAsync(new UpsertUpstreamCommand(upstream with
+        {
+            Version = created.Version!.Value,
+            Destinations = [first, first with { Address = "http://other:80" }],
+        }) { DryRun = dryRun });
+        Assert.Equal(ConfigCommandStatus.Invalid, result.Status);
+        Assert.Contains(result.Errors, error => error.Code == ConfigErrorCodes.IdDuplicate && error.Path == "/destinations/1/id");
+        Assert.Single(await h.RevisionsAsync());
     }
 }

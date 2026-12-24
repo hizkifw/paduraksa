@@ -614,4 +614,18 @@ public sealed class ConfigServiceAccessListTests : IAsyncLifetime
     private byte[]? _oldDocument;
 
     private Task<byte[]> OldDocumentAsync() => Task.FromResult(_oldDocument ?? throw new InvalidOperationException("Seed first."));
+
+    [Fact]
+    public async Task CancellingDuringCredentialCleanupStillFinishesTheCommittedChange()
+    {
+        var id = AccessListId.New();
+        await _h.RunAsync(new UpsertAccessListCommand(List(id, "office", ("alice", Secret))));
+        var current = Assert.Single((await _h.CurrentAsync()).AccessLists);
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        _h.Passwords.OnDelete = cancel.Cancel;
+        var result = await _h.Service.ExecuteAsync(new DeleteAccessListCommand(id, current.Version), ConfigServiceHarness.Admin, cancel.Token);
+        Assert.True(cancel.IsCancellationRequested);
+        Assert.Equal(ConfigCommandStatus.Committed, result.Status);
+        Assert.Empty((await _h.CurrentAsync()).AccessLists);
+    }
 }

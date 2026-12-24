@@ -509,7 +509,8 @@ public sealed partial class DraftService
                 ? DraftReviewToken.Compute(row.Id, row.Version, replayed, run.Result.Warnings, _config.Warnings)
                 : null;
             execution = run;
-            return new DraftResult(DraftStatus.Succeeded, Command: run.Result, ReviewToken: token);
+            // Keep the entries and token from the same replay, even if another tab edits the draft as soon as the lock is released.
+            return new DraftResult(DraftStatus.Succeeded, view, run.Result, ReviewToken: token);
         }, cancellationToken).ConfigureAwait(false);
 
         if (execution is { Publish: not null } committed)
@@ -517,7 +518,7 @@ public sealed partial class DraftService
             result = result with { Command = await _config.FinishAsync(committed, origin).ConfigureAwait(false) };
         }
 
-        if (result.Status is not (DraftStatus.Succeeded or DraftStatus.ChangedSinceReview))
+        if (result.Status != DraftStatus.Succeeded)
         {
             return result;
         }
@@ -526,15 +527,12 @@ public sealed partial class DraftService
         {
             _views.TryRemove(applied, out var gone);
             Announce(applied);
+            return result with { Draft = null };
         }
 
-        var after = await ViewAsync(origin, id, cancellationToken).ConfigureAwait(false);
-        var status = result.Status == DraftStatus.ChangedSinceReview
-            ? DraftStatus.ChangedSinceReview
-            : result.Command!.Status is ConfigCommandStatus.Committed or ConfigCommandStatus.PublishFailed or ConfigCommandStatus.DryRun or ConfigCommandStatus.Unchanged
-                ? DraftStatus.Succeeded
-                : DraftStatus.Refused;
-        return result with { Status = status, Draft = after.Draft };
+        return result.Command!.Status is ConfigCommandStatus.DryRun or ConfigCommandStatus.Unchanged
+            ? result
+            : result with { Status = DraftStatus.Refused };
     }
 
     // In the commit's transaction: the draft leaves with the revision that took all of it, so a crash can't leave an applied entry to be applied again.

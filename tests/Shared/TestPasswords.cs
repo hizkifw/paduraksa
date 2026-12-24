@@ -114,8 +114,12 @@ internal sealed class TestPasswords : IPasswordCredentials
         return ValueTask.FromResult(true);
     }
 
+    public Action? OnDelete { get; set; }
+
     public ValueTask<bool> DeleteAsync(PasswordCredentialId id, CancellationToken cancellationToken)
     {
+        OnDelete?.Invoke();
+        cancellationToken.ThrowIfCancellationRequested();
         var was = Registry.IsSet(id);
         Registry.Clear(id);
         return ValueTask.FromResult(was);
