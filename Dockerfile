@@ -23,6 +23,8 @@ ARG TARGETARCH
 ARG PADURAKSA_READYTORUN=true
 # The commit the image is built from, for GET /api/v1/version: the build context has no .git for the SDK to read it from.
 ARG PADURAKSA_COMMIT=
+# App tags supply the release version. Other builds use Directory.Build.props.
+ARG PADURAKSA_VERSION=
 # The commit's timestamp (seconds since the epoch), so the build date the About page shows is the commit's and a rebuild of the same commit is the same image;
 # without it the build records the day it ran. BuildKit also stamps the layers' timestamps from it. The publish step reads it as an environment variable.
 ARG SOURCE_DATE_EPOCH=
@@ -64,6 +66,7 @@ RUN set -eux; \
         --output /app \
         -p:PublishReadyToRun="$PADURAKSA_READYTORUN" \
         -p:ContinuousIntegrationBuild=true \
+        ${PADURAKSA_VERSION:+-p:Version="$PADURAKSA_VERSION"} \
         ${PADURAKSA_COMMIT:+-p:SourceRevisionId="$PADURAKSA_COMMIT"} \
         -nologo; \
     setcap cap_net_bind_service=+ep /app/paduraksa

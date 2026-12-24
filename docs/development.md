@@ -79,6 +79,24 @@ It publishes the harness to `artifacts/fuzz/bin`, instruments the proxy's assemb
 `libfuzzer-dotnet` (downloaded once into `~/.cache/paduraksa`). A crash is a file in `artifacts/fuzz/crashes/<target>/`. To keep it: copy it to
 `fuzz/regressions/<target>/`, fix the bug and add a unit test next to the code. The targets are `scripts/fuzz.sh --list`; each states its properties in the remarks of its class (`fuzz/Paduraksa.Fuzz.Targets`), and the table is in [fuzz/README.md](../fuzz/README.md). Adding one means registering it in `FuzzTargets.All`, writing its seeds (`Paduraksa.Fuzz seed`) and running it for a while with `--merge`; the nightly job's timeout has to grow with the count (`FuzzWorkflowTests` checks it). `Paduraksa.Fuzz seed` writes a target's well-formed starting inputs (`fuzz/corpus/<target>/seed-*`).
 
+## Releasing the application
+
+1. Review the **Unreleased** section of the [changelog](changelog.md). Call out migrations, changes to defaults, traffic routing and anything an operator must do before rollback. Update the fallback version in `Directory.Build.props` for the release. Keep package versions independent.
+2. Run the Release build, tests, formatting check and strict documentation build described on this page. Check the dependency audit and regenerate both notice files if packages changed. Confirm CI, CodeQL and Docs passed on the commit you intend to tag.
+3. Rehearse an upgrade from the last stable image on a disposable copy. Take an [encrypted backup](operating/backups.md) first, then check startup migrations, `doctor`, sign-in and representative routes. Restore that backup on a clean volume with the new image and repeat with the old image to verify rollback.
+4. For a candidate, push an annotated application tag such as `v1.2.3-rc.1`. The tag supplies the image's version. CI checks `paduraksa --version` against the tag and commit before publishing. Verify the exact candidate image on amd64 and arm64 and allow time for renewal, notification and health jobs to run.
+5. For a stable release, move the notes under a dated version heading, leave a fresh Unreleased section and tag the tested commit with the final version, for example `v1.2.3`. Confirm the exact, minor and `latest` image tags resolve as intended. Review and publish the draft GitHub release after the image is available.
+
+For a local version check without pushing a tag, run from a clean checkout:
+
+```sh
+sha=$(git rev-parse HEAD)
+docker build --build-arg PADURAKSA_VERSION=1.2.3-rc.1 --build-arg PADURAKSA_COMMIT="$sha" -t paduraksa:check .
+docker run --rm paduraksa:check --version
+```
+
+Expect `1.2.3-rc.1+` followed by the full commit. An ordinary branch build uses the version from `Directory.Build.props`.
+
 ## Publishing the NuGet packages
 
 Four packages in two families are the solution's only packable projects:
