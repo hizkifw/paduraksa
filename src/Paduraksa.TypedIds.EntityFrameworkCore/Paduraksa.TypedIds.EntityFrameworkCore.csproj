@@ -15,6 +15,7 @@
     <!-- The package's floor, not the repo's pin: built against 10.0.0 so a project on any EF Core 10 patch can take it (the app and tests still resolve the pinned version). -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" VersionOverride="10.0.0" />
     <!-- Internals are for the mapping tests. -->
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
     <InternalsVisibleTo Include="Paduraksa.TypedIds.Tests" />
   </ItemGroup>
 </Project>
