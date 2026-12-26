@@ -34,6 +34,11 @@
     <ProjectReference Include="../Paduraksa.Dashboard/Paduraksa.Dashboard.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="Jint" />
+    <PackageReference Include="MailKit" />
+    <PackageReference Include="ModelContextProtocol.AspNetCore" />
+    <PackageReference Include="MudBlazor" />
+    <PackageReference Include="Scalar.AspNetCore" />
     <PackageReference Include="System.CommandLine" />
   </ItemGroup>
   <ItemGroup>

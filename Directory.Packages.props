@@ -11,20 +11,20 @@
     <PackageVersion Include="Microsoft.AspNetCore.Components.Web" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.16" />
     <PackageVersion Include="System.IO.Pipelines" Version="8.0.0" />
-    <PackageVersion Include="System.CommandLine" Version="2.0.15" />
+    <PackageVersion Include="System.CommandLine" Version="2.0.16" />
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
     <!-- Transitive only (MudBlazor and bunit -> Components.Web -> Components.Forms), pinned past GHSA-rqwp-67g9-2w53 (fixed in
          10.0.16). The app gets it from the shared framework; the test and bench projects that restore the package reference it
          directly, since transitive pinning would also pin Microsoft.CodeAnalysis.CSharp below EF Core Design's need. -->
     <PackageVersion Include="Microsoft.Extensions.Validation" Version="10.0.16" />
-    <PackageVersion Include="Scalar.AspNetCore" Version="2.21.0" />
-    <PackageVersion Include="MudBlazor" Version="9.13.0" />
-    <PackageVersion Include="MailKit" Version="5.0.0" />
+    <PackageVersion Include="Scalar.AspNetCore" Version="3.6.0" />
+    <PackageVersion Include="MudBlazor" Version="9.17.0" />
+    <PackageVersion Include="MailKit" Version="5.2.0" />
     <PackageVersion Include="Konscious.Security.Cryptography.Argon2" Version="1.3.1" />
     <PackageVersion Include="YamlDotNet" Version="18.1.2" />
     <!-- MCP in code mode (docs/design/admin-surfaces.md "MCP in code mode (M10)"): the official SDK over streamable HTTP, and the pure managed JS interpreter that runs the model's code. -->
-    <PackageVersion Include="ModelContextProtocol.AspNetCore" Version="2.4.0" />
-    <PackageVersion Include="Jint" Version="4.18.0" />
+    <PackageVersion Include="ModelContextProtocol.AspNetCore" Version="2.5.0" />
+    <PackageVersion Include="Jint" Version="4.18.2" />
     <!-- Source generator (keep at or below the SDK's Roslyn version) -->
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" />
     <PackageVersion Include="Microsoft.CodeAnalysis.Analyzers" Version="3.11.0" />
@@ -32,16 +32,16 @@
     <PackageVersion Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="5.6.0" />
     <PackageVersion Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" Version="5.6.0" />
     <!-- Test / bench -->
-    <PackageVersion Include="xunit.v3" Version="4.0.3" />
-    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.1" />
-    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageVersion Include="xunit.v3" Version="4.0.4" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageVersion Include="BenchmarkDotNet" Version="0.15.8" />
     <PackageVersion Include="TngTech.ArchUnitNET.xUnitV3" Version="0.13.5" />
-    <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
+    <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
     <PackageVersion Include="bunit" Version="2.15.2" />
-    <PackageVersion Include="Microsoft.Playwright" Version="1.64.1" />
+    <PackageVersion Include="Microsoft.Playwright" Version="1.66.1" />
     <!-- Property-based tests (fixed seed, bounded cases) and coverage-guided fuzzing (instrumented with the sharpfuzz tool). -->
-    <PackageVersion Include="CsCheck" Version="5.0.1" />
+    <PackageVersion Include="CsCheck" Version="5.0.2" />
     <PackageVersion Include="SharpFuzz" Version="2.3.0" />
   </ItemGroup>
 </Project>
