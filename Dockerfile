@@ -18,7 +18,7 @@
 # cap_net_bind_service (setcap below).
 
 # Base images are pinned by digest (Dependabot bumps them), so a rebuild of the same commit gets the same bases.
-FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0-resolute@sha256:a291396c6f8008e53f2feae3c2b1a5f6e7413207ca56b21e72536e41a6215ac1 AS build
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0-resolute@sha256:d50f6bd1a60bcc7a16eb0ea542e5663a7ddba5308a35f106c53e5c4465873831 AS build
 ARG TARGETARCH
 ARG PADURAKSA_READYTORUN=true
 # The commit the image is built from, for GET /api/v1/version: the build context has no .git for the SDK to read it from.
