@@ -71,7 +71,7 @@ RUN set -eux; \
         -nologo; \
     setcap cap_net_bind_service=+ep /app/paduraksa
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-resolute@sha256:624589046f9171f87f3976dedc1467a3d1ae34898cf3fbe7056e7164b86271eb AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:11.0-resolute@sha256:7307feb1b08419ff3d001b9f0280fbc090f5ec31f8de3caddac5b460e9e284a9 AS runtime
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 # libmsquic, pinned, from Microsoft's Ubuntu 26.04 feed: Kestrel's HTTP/3 transport loads it at runtime. It links its own
